@@ -144,6 +144,7 @@ form.grid .wide{grid-column:1/-1}
 
   <section class="view" id="v-now">
     <div id="nowBox"></div>
+    <p class="small" id="comingUp" hidden></p>
     <div class="block" id="progBlock" hidden>
       <div class="head"><h2>Progress</h2><span class="label" id="paceLine"></span></div>
       <form class="row" id="progForm">
@@ -165,17 +166,22 @@ form.grid .wide{grid-column:1/-1}
 
   <section class="view" id="v-next" hidden>
     <div class="block">
+      <h2>Reading schedule</h2>
+      <div id="planList"></div>
+    </div>
+    <div class="block">
       <div class="head"><h2>Nominations</h2><span class="label">Vote for as many as you like</span></div>
       <div id="nomList"></div>
     </div>
     <div class="block">
-      <h2>Nominate a book</h2>
+      <h2>Add a book</h2>
       <form class="grid" id="bookForm">
         <label class="wide">Goodreads link (optional, fills in the title)<input id="bGr" placeholder="https://www.goodreads.com/book/show/…"></label>
         <label>Title<input id="bTitle" required maxlength="200"></label>
         <label>Author<input id="bAuthor" maxlength="120"></label>
         <label>Pages<input id="bPages" type="number" min="1" inputmode="numeric"></label>
-        <button class="primary" type="submit">Nominate</button>
+        <label>Planned for (optional)<input id="bWhen" maxlength="60" placeholder="e.g. June. Leave empty to nominate"></label>
+        <button class="primary" type="submit">Add book</button>
       </form>
     </div>
   </section>

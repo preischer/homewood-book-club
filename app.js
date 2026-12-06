@@ -2,6 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
+import { seedClub } from './seed.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -64,7 +65,7 @@ async function mutate(fn, okMsg) {
   const local = structuredClone(S.d); fn(local); S.d = local; render();
   try {
     await runTransaction(db, async tx => {
-      const s = await tx.get(clubRef); const d = normalize(s.exists() ? s.data() : null); fn(d); tx.set(clubRef, d);
+      const s = await tx.get(clubRef); const d = normalize(s.exists() ? s.data() : seedClub()); fn(d); tx.set(clubRef, d);
     });
     if (okMsg) toast(okMsg);
   } catch (e) {
@@ -179,6 +180,19 @@ function renderNow() {
     : `<p class="muted small">No questions yet. Add the ones you want to talk about.</p>`;
 }
 
+const planned = () => S.d.books.filter(b => b.status === 'planned').sort((a, b) => (a.order ?? a.addedAt ?? 0) - (b.order ?? b.addedAt ?? 0));
+function renderPlan() {
+  const cur = current(), ps = planned();
+  $('#comingUp').hidden = !ps.length;
+  $('#comingUp').innerHTML = ps.length ? '<span class="label">Coming up</span> ' + ps.map(b => `<b>${esc(b.title)}</b>${b.when ? ' (' + esc(b.when) + ')' : ''}`).join(' · ') + ' · <a href="#next">Schedule</a>' : '';
+  $('#planList').innerHTML = ps.length ? `<div class="list">` + ps.map(b => `<div class="item">${cover(b,'sm')}
+      <div class="body"><span class="label">${esc(b.when || 'Date to be set')}</span><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}</span>
+        <span class="small">${grLinks(b)}</span>
+        <div class="row"><button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
+          <button class="link" data-act="unplan" data-id="${b.id}">Move to nominations</button>
+          <button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`).join('') + `</div>`
+    : `<div class="empty">No books scheduled. When the club settles on a pick, add it below with a month, or choose Schedule on a nomination.</div>`;
+}
 function renderNext() {
   const cur = current();
   const noms = S.d.books.filter(b => b.status === 'nominated').sort((a,b) => on(b.votes).length - on(a.votes).length || (a.addedAt||0) - (b.addedAt||0));
@@ -190,6 +204,7 @@ function renderNext() {
         <span class="small">${grLinks(b)}</span>
         <div class="row"><button class="${mine ? 'on' : ''}" data-act="vote" data-id="${b.id}" aria-pressed="${mine}">${mine ? 'Voted' : 'Vote'}</button>
           <button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
+          <button data-act="plan" data-id="${b.id}">Schedule</button>
           <button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`;
   }).join('') + `</div>` : `<div class="empty">No nominations yet. Add the first one below, or bring in your to-read shelf from <a href="#goodreads">Goodreads</a>.</div>`;
 }
@@ -255,7 +270,7 @@ function render() {
   $('#clubName').textContent = S.d.name || 'Our Book Club';
   document.title = (S.d.name || 'Book Club') + ' Ledger';
   $('#meName').textContent = S.d.members[S.uid]?.name || S.joinName || '';
-  route(); renderNow(); renderNext(); renderMeetings(); renderShelf(); renderMembers(); renderImport();
+  route(); renderNow(); renderPlan(); renderNext(); renderMeetings(); renderShelf(); renderMembers(); renderImport();
 }
 
 /* ---------- actions ---------- */
@@ -267,6 +282,8 @@ const acts = {
   'edit-cancel'() { $('#editRow').hidden = true; },
   vote(el) { const id = el.dataset.id, u = S.uid; mutate(d => { const b = find(d, id); if (b) b.votes = {...b.votes, [u]: !b.votes?.[u]}; }); },
   start(el) { const id = el.dataset.id, at = Date.now(); mutate(d => { if (d.books.some(b => b.status === 'current')) return; const b = find(d, id); if (b) { b.status = 'current'; b.startedAt = at; } }); location.hash = '#now'; },
+  plan(el) { S.edit = 'plan:' + el.dataset.id; const i = $('#editInput'); i.value = ''; i.placeholder = 'When? e.g. June'; $('#editRow').hidden = false; window.scrollTo({top: 0}); i.focus(); },
+  unplan(el) { const id = el.dataset.id; mutate(d => { const b = find(d, id); if (b) { b.status = 'nominated'; b.when = ''; } }); },
   unstart(el) { const id = el.dataset.id; mutate(d => { const b = find(d, id); if (b) b.status = 'nominated'; }); },
   finish(el) { const id = el.dataset.id, at = Date.now(); mutate(d => { const b = find(d, id); if (b) { b.status = 'finished'; b.finishedAt = at; } }, 'Moved to the shelf. Add your rating.'); location.hash = '#shelf'; },
   rate(el) { const id = el.dataset.id, n = +el.dataset.n, u = S.uid; mutate(d => { const b = find(d, id); if (b) b.ratings = {...b.ratings, [u]: b.ratings?.[u] === n ? 0 : n}; }); },
@@ -291,6 +308,7 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 $('#editRow').addEventListener('submit', e => {
   e.preventDefault(); const v = $('#editInput').value.trim().slice(0, 60); if (!v) return; $('#editRow').hidden = true;
   if (S.edit === 'club') mutate(d => { d.name = v; });
+  else if (S.edit.startsWith('plan:')) { const id = S.edit.slice(5); mutate(d => { const b = find(d, id); if (b) { b.status = 'planned'; b.when = v; } }, 'Added to the schedule.'); }
   else { const u = S.uid; mutate(d => { d.members[u] = {...d.members[u], name: v}; }); }
 });
 $('#progForm').addEventListener('submit', e => {
@@ -307,7 +325,8 @@ $('#bGr').addEventListener('input', e => { const g = parseGr(e.target.value); if
 $('#bookForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('#bTitle').value.trim(); if (!title) return;
   const b = {id: nid(), title, author: $('#bAuthor').value.trim(), pages: parseInt($('#bPages').value, 10) || 0, grId: parseGr($('#bGr').value)?.grId || '', status: 'nominated', by: S.uid, addedAt: Date.now(), votes: {}, progress: {}, ratings: {}, questions: []};
-  e.target.reset(); mutate(d => { d.books.push(b); }, 'Nominated.');
+  const when = $('#bWhen').value.trim(); if (when) { b.status = 'planned'; b.when = when; }
+  e.target.reset(); mutate(d => { d.books.push(b); }, when ? 'Added to the schedule.' : 'Nominated.');
 });
 $('#meetForm').addEventListener('submit', e => {
   e.preventDefault();

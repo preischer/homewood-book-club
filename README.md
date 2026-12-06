@@ -20,7 +20,9 @@ In **Firestore → Data**, click **Start collection**:
 - Document ID: the member's Gmail address in **lowercase**, for example `someone@gmail.com`
 - Add one field so Firebase accepts the document, for example `name` (string) = `Forrest`
 
-Repeat **Add document** for each person, including **yourself**. To remove someone later, delete their document.
+Repeat **Add document** for each person, including **yourself**: currently you, Forrest, Marin, Aidan and Tess. To remove someone later, delete their document.
+
+The club starts with the reading schedule in `seed.js`. It is written once, the first time a member signs in; after that, edit everything on the site.
 
 ### 3. Connect the site to Firebase
 1. **Project settings** (gear icon) → **Your apps** → the **</>** (Web) icon. Register the app; you don't need Firebase Hosting.
