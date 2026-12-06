@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Book Club Ledger</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a library circulation desk. One column of ledger sections under a tabbed header; the next meeting is a due-date slip. */
+:root{
+  --bg:#EDF1EC; --surface:#FAFCF9; --fg:#16231D; --muted:#56655C; --line:#CBD5CC;
+  --accent:#7A2E5A; --accent-fg:#FFFFFF; --stamp:#B5521B; --ok:#1F6B45; --fill:#DDE5DD;
+  --c1:#234E3F; --c2:#7A2E5A; --c3:#2C4A7C; --c4:#8A4B14; --c5:#4A3F6B; --cover-fg:#F6F2E8;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#111814; --surface:#19231D; --fg:#E3EAE3; --muted:#9AA9A0; --line:#2F3D35;
+  --accent:#E09AC4; --accent-fg:#22101B; --stamp:#EBA263; --ok:#7FD0A2; --fill:#243029; color-scheme:dark}}
+
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--body)}
+[hidden]{display:none!important}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);font-weight:700}
+h2{font-size:1.35rem;font-weight:700}
+p{margin:0}
+a{color:var(--accent)}
+.muted{color:var(--muted)} .small{font-size:.875rem}
+.label{font:500 .72rem/1.3 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{border-bottom:1px solid var(--line);padding-block:20px 0}
+.top .wrap{display:flex;flex-direction:column;gap:10px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.who{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
+nav a{padding:10px 12px;text-decoration:none;color:var(--muted);font-weight:500;white-space:nowrap;border-bottom:3px solid transparent}
+nav a.on{color:var(--fg);border-color:var(--accent)}
+nav a:hover{color:var(--fg)}
+
+main{padding-block:24px 64px;display:flex;flex-direction:column;gap:28px}
+section.view{display:flex;flex-direction:column;gap:28px}
+.block{display:flex;flex-direction:column;gap:12px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.notice{border:1px solid var(--stamp);padding:10px 14px;border-radius:6px;background:var(--surface)}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:20px;color:var(--muted)}
+
+button{font:500 .9rem var(--body);border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 12px;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;font-size:.875rem}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select{font:400 1rem var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+form.grid label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+form.grid .wide{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* sign-in gate: a library card */
+.gate{min-height:100vh;display:grid;place-items:center;padding-block:32px}
+.card{width:min(100%,420px);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:28px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 var(--line)}
+.card .rule{border-top:1px dashed var(--line)}
+.gbtn{display:inline-flex;align-items:center;gap:10px;justify-content:center;padding:10px 16px;font-size:1rem}
+.gbtn svg{width:18px;height:18px;flex:none}
+
+/* generated covers: cover art isn't loaded, so each book gets a cloth-bound stand-in */
+.cover{flex:none;width:112px;aspect-ratio:2/3;max-width:100%;border-radius:3px 6px 6px 3px;color:var(--cover-fg);padding:12px 10px 10px 16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:inset 6px 0 0 rgba(0,0,0,.22)}
+.cover .ct{font:700 .95rem/1.1 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cover .ca{font:400 .62rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;overflow:hidden;max-height:2.4em}
+.cover.sm{width:52px;padding:6px 4px 4px 9px;box-shadow:inset 4px 0 0 rgba(0,0,0,.22)}
+.cover.sm .ct{font-size:.5rem;-webkit-line-clamp:4} .cover.sm .ca{display:none}
+.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}.c5{background:var(--c5)}
+
+.current{display:flex;flex-wrap:wrap;gap:20px}
+.current .info{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.slip{flex:1 1 220px;border:1px dashed var(--muted);border-radius:4px;padding:14px;font-family:var(--mono);font-size:.82rem;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.stampdate{align-self:flex-start;border:2px solid var(--stamp);color:var(--stamp);padding:4px 10px;font:500 1.25rem/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;transform:rotate(-2deg);border-radius:3px}
+.stampdate.sm{font-size:.8rem;display:inline-block;padding:3px 6px}
+
+.list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.item .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.item .title{font:700 1.05rem/1.2 var(--display);overflow-wrap:anywhere}
+.tally{flex:none;width:56px;text-align:center;font-family:var(--mono)}
+.tally b{display:block;font-size:1.5rem;line-height:1;font-weight:500}
+.bar{height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.prog{display:grid;grid-template-columns:minmax(70px,130px) 1fr 8.5em;gap:10px;align-items:center;font-size:.9rem}
+.prog span:last-child{font:400 .8rem var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.stars button{border:0;background:none;padding:2px;font-size:1.25rem;color:var(--stamp);line-height:1}
+.q{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.q p{min-width:0;overflow-wrap:anywhere}
+.steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;max-width:65ch}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:calc(100% - 32px);z-index:30}
+@media (max-width:480px){.cover{width:88px}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+</style>
+</head>
+<body>
+
+<div class="gate wrap" id="gate">
+  <div class="card">
+    <span class="label">Members only</span>
+    <h1 id="gateTitle">Book Club Ledger</h1>
+    <p class="muted" id="gateMsg">Loading…</p>
+    <div class="row" id="gateSignIn" hidden>
+      <button class="primary gbtn" id="signInBtn" type="button">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Sign in with Google
+      </button>
+    </div>
+    <div class="row" id="gateOut" hidden><button type="button" data-act="sign-out">Sign out and try another account</button></div>
+    <div class="rule"></div>
+    <p class="small muted">Only club members can open this page. Use the Google account the organizer added.</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <h1 id="clubName">Our Book Club</h1>
+    <button class="link" data-act="edit-club">Rename club</button>
+  </div>
+  <form class="row" id="editRow" hidden>
+    <input id="editInput" maxlength="60" style="max-width:280px" aria-label="New name">
+    <button class="primary" type="submit">Save</button><button type="button" data-act="edit-cancel">Cancel</button>
+  </form>
+  <div class="who small muted">Signed in as <b id="meName"></b> <button class="link" data-act="edit-me">Change display name</button> <button class="link" data-act="sign-out">Sign out</button></div>
+  <nav aria-label="Sections">
+    <a href="#now">Now reading</a><a href="#next">Up next</a><a href="#meetings">Meetings</a><a href="#shelf">Shelf</a><a href="#members">Members</a><a href="#goodreads">Goodreads</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="view" id="v-now">
+    <div id="nowBox"></div>
+    <div class="block" id="progBlock" hidden>
+      <div class="head"><h2>Progress</h2><span class="label" id="paceLine"></span></div>
+      <form class="row" id="progForm">
+        <label for="progInput" class="small muted">I'm on page</label>
+        <input id="progInput" type="number" min="0" inputmode="numeric" style="width:110px">
+        <button class="primary" type="submit">Update</button>
+      </form>
+      <div id="progList" class="block"></div>
+    </div>
+    <div class="block" id="qBlock" hidden>
+      <h2>Discussion questions</h2>
+      <div id="qList"></div>
+      <form class="row" id="qForm">
+        <input id="qInput" maxlength="400" placeholder="Add a question for the meeting" style="flex:1 1 240px" aria-label="Question">
+        <button type="submit">Add question</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-next" hidden>
+    <div class="block">
+      <div class="head"><h2>Nominations</h2><span class="label">Vote for as many as you like</span></div>
+      <div id="nomList"></div>
+    </div>
+    <div class="block">
+      <h2>Nominate a book</h2>
+      <form class="grid" id="bookForm">
+        <label class="wide">Goodreads link (optional, fills in the title)<input id="bGr" placeholder="https://www.goodreads.com/book/show/…"></label>
+        <label>Title<input id="bTitle" required maxlength="200"></label>
+        <label>Author<input id="bAuthor" maxlength="120"></label>
+        <label>Pages<input id="bPages" type="number" min="1" inputmode="numeric"></label>
+        <button class="primary" type="submit">Nominate</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-meetings" hidden>
+    <div class="block"><h2>Meetings</h2><div id="meetList"></div></div>
+    <div class="block">
+      <h2>Schedule a meeting</h2>
+      <form class="grid" id="meetForm">
+        <label>Date<input id="mDate" type="date" required></label>
+        <label>Time<input id="mTime" type="time"></label>
+        <label>Place<input id="mPlace" maxlength="120" placeholder="Whose house, which café"></label>
+        <label>Host<input id="mHost" maxlength="60"></label>
+        <label>Book<select id="mBook"></select></label>
+        <label class="wide">Notes<input id="mNotes" maxlength="300" placeholder="Read through chapter 12. Bring a snack."></label>
+        <button class="primary" type="submit">Add meeting</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="v-shelf" hidden>
+    <div class="block">
+      <div class="head"><h2>Finished shelf</h2><span class="label" id="shelfStats"></span></div>
+      <div id="shelfList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-members" hidden>
+    <div class="block">
+      <div class="head"><h2>Members</h2><span class="label" id="memCount"></span></div>
+      <div id="memList"></div>
+      <p class="small muted" style="max-width:65ch">People appear here the first time they sign in. Who can sign in is controlled by the member list in the club's Firebase project, so nobody can add themselves.</p>
+    </div>
+  </section>
+
+  <section class="view" id="v-goodreads" hidden>
+    <div class="block">
+      <h2>Bring books in from Goodreads</h2>
+      <p class="muted" style="max-width:65ch">Goodreads closed its public API, so this page can't read your account directly. It can read your library export, and every book here links back to its Goodreads page for reviews and shelving.</p>
+      <ol class="steps">
+        <li>On Goodreads, open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">My Books → Import and export</a> and choose Export Library.</li>
+        <li>Download the CSV file when it's ready.</li>
+        <li>Choose that file below, then nominate from your to-read shelf or add books the club already read.</li>
+      </ol>
+      <div class="row">
+        <input id="csvFile" type="file" accept=".csv,text/csv" style="max-width:320px" aria-label="Goodreads export file">
+        <span class="small muted">The file stays in your browser. Only books you add are shared with the club.</span>
+      </div>
+    </div>
+    <div class="block" id="impBlock" hidden>
+      <div class="row">
+        <select id="impShelf" style="width:auto" aria-label="Shelf"></select>
+        <input id="impSearch" placeholder="Search title or author" style="flex:1 1 200px" aria-label="Search import">
+      </div>
+      <p class="small muted" id="impCount"></p>
+      <div id="impList"></div>
+    </div>
+  </section>
+</main>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
