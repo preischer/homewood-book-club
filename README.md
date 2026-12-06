@@ -6,6 +6,17 @@ A private book club site: the current book and everyone's progress, a reading sc
 - **Sign-in and data:** Firebase (free Spark plan). Members sign in with Google.
 - **Who gets in:** only addresses you list in Firestore's `allowed` collection. Google confirms who each person is, and Firestore's rules refuse everyone else on Google's servers, not in the page. The page code and Firebase config are public, and that's fine: they contain no secrets.
 
+## What's on the site
+- **Reading Room:** the current book with its cover, everyone's page progress, spoiler-safe notes and passages, and Program notes (questions for the meeting). Links to borrow it from Chicago Public Library or Libby, or buy it from Bookshop.org.
+- **Up next:** whose turn it is to pick, the reading schedule, nominations with voting, and Add a book, which looks up title, author, pages and cover on Open Library as you type.
+- **Meetings:** date polls, RSVPs, a suggested host (whoever hosted least recently), addresses that open in Maps, who's bringing what, calendar links, and for past meetings, who came and the Liner notes (a recap).
+- **The Stacks:** everything the club has finished, as a wall of covers, with ratings and saved notes.
+- **Archives:** Season in review for each year, books by year, club favorites, the most divisive books, whose picks scored best, and attendance.
+- **Members:** whose turn to pick, club settings, and how to put the site on your home screen like an app.
+- **Covers** come from Open Library (free, no account). Books without one get found in the background. To fix a wrong cover, choose Edit on the book, then Look up details and cover, or Use a plain cover.
+
+The look is an homage to the University of Virginia Library: the green-shaded lamps and oak of Shannon Library's reading rooms, set in Caslon, with Music Library touches (Program notes, Liner notes, Season in review, and a staff-line divider).
+
 ## One-time setup (about 15 minutes)
 
 ### 1. Create the Firebase project
@@ -41,7 +52,7 @@ Send the link. Each member clicks **Sign in with Google** and picks the account 
 - **What's public:** this repository and the Firebase web settings in `config.js`. Neither contains member addresses or secrets. Member addresses live only in Firebase.
 - **The Firebase key** is restricted to `preischer.github.io` and the project's own sign-in page, and to the sign-in and database services, so nobody can use it from elsewhere or for anything else.
 - **Rules:** members can read and edit the club record, nobody can delete it from the website, and its shape is checked on every save. The member list can only be changed in the Firebase console.
-- **Page hardening:** a Content-Security-Policy only lets the page load code from itself and Google's Firebase servers, and club data is cleaned when it loads, so a bad value saved by someone can't run code in other members' browsers.
+- **Page hardening:** a Content-Security-Policy only lets the page load code from itself and Google's Firebase servers (plus book details from Open Library), and club data is cleaned when it loads, so a bad value saved by someone can't run code in other members' browsers.
 - **Your Google account owns all of this.** Keep 2-Step Verification on for it.
 - If you ever give an AI tool or another computer access to the Firebase CLI, run `firebase logout` there afterwards, or remove "Firebase CLI" at https://myaccount.google.com/permissions.
 

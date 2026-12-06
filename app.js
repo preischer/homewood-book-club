@@ -6,7 +6,7 @@ import { seedClub } from './seed.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VIEWS = ['now','next','meetings','shelf','members','goodreads'];
+const VIEWS = ['now','next','meetings','shelf','stats','members','goodreads'];
 const blank = () => ({name: '', members: {}, books: [], meetings: [], polls: [], settings: {anonVotes: false, rotation: [], skip: [], turn: ''}});
 // Club data is written by members' browsers, so clean it on the way in: IDs may only hold safe characters
 // (they go into HTML attributes) and numbers must be numbers. Together with the page's Content-Security-Policy,
@@ -18,18 +18,18 @@ function scrub(x, key) {
   if (x && typeof x === 'object') {
     const o = {};
     for (const [k, v] of Object.entries(x)) {
-      const sk = (key === 'members' || key === 'votes' || key === 'progress' || key === 'ratings' || key === 'rsvp') ? safeId(k) : k;
+      const sk = ['members', 'votes', 'progress', 'ratings', 'rsvp', 'came'].includes(key) ? safeId(k) : k;
       o[sk] = (key === 'progress' || key === 'ratings') ? num(v) : scrub(v, k);
     }
     return o;
   }
-  if (['id', 'by', 'who', 'turn', 'book', 'bookId'].includes(key) || key === 'rotation' || key === 'skip') return typeof x === 'string' ? safeId(x) : x;
-  if (['page', 'pages', 'at', 'addedAt', 'finishedAt', 'startedAt'].includes(key)) return num(x);
+  if (['id', 'by', 'who', 'turn', 'book', 'bookId', 'hostId', 'recapBy'].includes(key) || key === 'rotation' || key === 'skip') return typeof x === 'string' ? safeId(x) : x;
+  if (['page', 'pages', 'at', 'addedAt', 'finishedAt', 'startedAt', 'olCover', 'year'].includes(key)) return num(x);
   return x;
 }
 const normalize = raw => { const d = scrub(raw || {}); return ({name: d?.name || '', members: d?.members || {}, books: Array.isArray(d?.books) ? d.books : [], meetings: Array.isArray(d?.meetings) ? d.meetings : [], polls: Array.isArray(d?.polls) ? d.polls : [],
   settings: {anonVotes: !!d?.settings?.anonVotes, rotation: d?.settings?.rotation || [], skip: d?.settings?.skip || [], turn: d?.settings?.turn || ''}}); };
-const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false, open: new Set(), showAll: false};
+const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false, open: new Set(), showAll: false, sugg: {b: [], be: []}, pick: {}, tried: new Set(), stale: {}, statYear: ''};
 
 /* ---------- gate ---------- */
 function gate(msg, {signIn = false, out = false} = {}) {
@@ -70,7 +70,7 @@ onAuthStateChanged(auth, async u => {
   S.uid = u.uid; S.joinEmail = email; S.joinName = (u.displayName || email.split('@')[0]).split(' ')[0];
   $('#gate').hidden = true; $('#app').hidden = false;
   render();
-  S.unsub = onSnapshot(clubRef, snap => { S.d = normalize(snap.data()); note(''); render(); ensureMe(); },
+  S.unsub = onSnapshot(clubRef, snap => { S.d = normalize(snap.data()); note(''); render(); ensureMe(); fillCovers(); },
     () => note("Lost the connection to the club record. Reload the page to try again."));
 });
 
@@ -97,12 +97,18 @@ async function mutate(fn, okMsg) {
 /* ---------- helpers ---------- */
 const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const on = o => Object.entries(o || {}).filter(([, v]) => v);
-const hue = t => { let h = 0; for (const ch of String(t)) h = (h*31 + ch.charCodeAt(0)) >>> 0; return h % 5 + 1; };
-const cover = (b, cls='') => `<div class="cover c${hue(b.title)} ${cls}" aria-hidden="true"><span class="ct">${esc(b.title)}</span><span class="ca">${esc(b.author||'')}</span></div>`;
+const hue = t => { let h = 2166136261; for (const ch of String(t)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h % 5 + 1; };
+const coverUrl = id => `https://covers.openlibrary.org/b/id/${encodeURIComponent(id)}-M.jpg?default=false`;
+const cover = (b, cls='') => `<div class="cover c${hue(b.title)} ${cls}" aria-hidden="true">${b.olCover ? `<img src="${coverUrl(b.olCover)}" alt="" loading="lazy">` : ''}<span class="ct">${esc(b.title)}</span><span class="ca">${esc(b.author||'')}</span></div>`;
+// Where to get it: Chicago Public Library (catalog and Libby) and Bookshop.org, which supports independent bookstores.
+const getLinks = b => { const q = encodeURIComponent([b.title, b.author].filter(Boolean).join(' '));
+  return `Borrow: <a href="https://chipublib.bibliocommons.com/v2/search?query=${q}&searchType=smart" target="_blank" rel="noopener">Chicago Public Library</a> · <a href="https://libbyapp.com/search/chipublib/search/query-${q}/page-1" target="_blank" rel="noopener">Libby</a> · Buy: <a href="https://bookshop.org/search?keywords=${q}" target="_blank" rel="noopener">Bookshop.org</a>`; };
+const mapUrl = place => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place);
 const grUrl = b => b.grId ? `https://www.goodreads.com/book/show/${encodeURIComponent(b.grId)}` : `https://www.goodreads.com/search?q=${encodeURIComponent((b.title||'')+' '+(b.author||''))}`;
 const grLinks = b => `<a href="${grUrl(b)}" target="_blank" rel="noopener">${b.grId?'Goodreads page':'Find on Goodreads'}</a>` + (b.grId ? ` · <a href="https://www.goodreads.com/review/edit/${encodeURIComponent(b.grId)}" target="_blank" rel="noopener">Rate or review there</a>` : '');
 const members = () => Object.entries(S.d.members).map(([id, m]) => ({id, ...m})).sort((a, b) => (a.joined||0) - (b.joined||0));
 const nameOf = id => S.d.members[id]?.name || 'Former member';
+const avatar = x => `<span class="av c${hue(x.id)}" aria-hidden="true">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span>`;
 const names = ids => ids.map(nameOf).map(esc).join(', ');
 const toDate = s => { const [y,m,d] = String(s).split('-').map(Number); return new Date(y, m-1, d); };
 const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
@@ -163,6 +169,54 @@ let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4000); }
 function note(msg) { const n = $('#notice'); n.textContent = msg; n.hidden = !msg; }
 
+/* ---------- book details and covers from Open Library (free, no key) ---------- */
+async function olSearch(q, limit = 6) {
+  const p = new URLSearchParams({q, limit, fields: 'key,title,author_name,number_of_pages_median,cover_i,first_publish_year'});
+  const r = await fetch('https://openlibrary.org/search.json?' + p);
+  if (!r.ok) throw new Error('Open Library ' + r.status);
+  return ((await r.json()).docs || []).map(x => ({title: String(x.title || ''), author: String(x.author_name?.[0] || ''), pages: num(x.number_of_pages_median), olCover: num(x.cover_i), year: num(x.first_publish_year)})).filter(x => x.title);
+}
+const squash = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+function renderSugg(f) {
+  const box = $(f === 'b' ? '#bSugg' : '#beSugg'), list = S.sugg[f];
+  box.hidden = !list.length;
+  box.innerHTML = list.map((x, i) => `<button type="button" class="sg" data-act="sugg" data-f="${f}" data-i="${i}">${cover(x, 'sm')}<span><b>${esc(x.title)}</b><span class="small muted">${[x.author, x.year || '', x.pages ? x.pages + ' pages' : ''].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join('')
+    + (list.length ? `<button type="button" class="link small" data-act="sugg-close" data-f="${f}">None of these</button>` : '');
+}
+let suggT, suggSeq = 0;
+function lookUp(f, q) {
+  clearTimeout(suggT);
+  if (q.trim().length < 3) { S.sugg[f] = []; renderSugg(f); return; }
+  suggT = setTimeout(async () => {
+    const seq = ++suggSeq;
+    try { const r = await olSearch(q); if (seq === suggSeq) { S.sugg[f] = r; renderSugg(f); } }
+    catch (e) { if (seq === suggSeq) { S.sugg[f] = []; renderSugg(f); } }
+  }, 450);
+}
+// Books added before this feature, or typed in by hand, get their cover found once in the background.
+async function fillCovers() {
+  if (S.filling) return;
+  const b = S.d.books.find(x => !x.olCover && !x.olTried && x.title && !S.tried.has(x.id)); if (!b) return;
+  S.filling = true; S.tried.add(b.id);
+  let hit = null;
+  try {
+    const r = await olSearch([b.title, b.author].filter(Boolean).join(' '), 5);
+    hit = r.find(x => x.olCover && (squash(x.title) === squash(b.title) || squash(x.title).startsWith(squash(b.title)))) || null;
+  } catch (e) { S.filling = false; return; }
+  const id = b.id;
+  await mutate(d => { const x = find(d, id); if (!x || x.olCover) return; x.olTried = true;
+    if (hit) { x.olCover = hit.olCover; if (!x.pages && hit.pages) x.pages = hit.pages; if (!x.author && hit.author) x.author = hit.author; } });
+  S.filling = false; setTimeout(fillCovers, 300);
+}
+document.addEventListener('error', e => { if (e.target.matches?.('.cover img')) e.target.remove(); }, true);
+
+// Don't redraw a section while someone is typing in it; catch up when they leave the field.
+function busy(sel, key) {
+  const box = $(sel), el = document.activeElement;
+  if (box.contains(el) && el.matches('input, textarea, select')) { S.stale[key] = true; return true; }
+  S.stale[key] = false; return false;
+}
+
 /* ---------- rendering ---------- */
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'now';
@@ -174,7 +228,7 @@ function renderNow() {
   const b = current(), m = nextMeeting();
   $('#progBlock').hidden = $('#qBlock').hidden = !b;
   const slip = m ? `<div class="slip"><span class="label">Next meeting</span><span class="stampdate">${esc(stamp(m.date))}</span>
-      <span>${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>${m.place ? `<span>${esc(m.place)}</span>` : ''}
+      <span>${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>${m.place ? `<span><a href="${esc(mapUrl(m.place))}" target="_blank" rel="noopener">${esc(m.place)}</a></span>` : ''}${hostName(m) ? `<span>Hosted by ${esc(hostName(m))}</span>` : ''}
       <span>${daysTo(m.date) === 0 ? 'Today' : daysTo(m.date) === 1 ? 'Tomorrow' : daysTo(m.date) + ' days left'}</span>
       <a href="#meetings">RSVP and details</a></div>`
     : `<div class="slip"><span class="label">Next meeting</span><span>Nothing scheduled.</span><a href="#meetings">Schedule one</a></div>`;
@@ -184,8 +238,9 @@ function renderNow() {
     return;
   }
   $('#nowBox').innerHTML = `<div class="current">${cover(b)}
-    <div class="info"><span class="label">Now reading</span><h2>${esc(b.title)}</h2><p class="muted">${meta(b)}</p>
+    <div class="info"><span class="label">Shannon Reading Room · now reading</span><h2>${esc(b.title)}</h2><p class="muted">${meta(b)}</p>
       <p class="small">${grLinks(b)} · <button class="link" data-act="edit-book" data-id="${b.id}">Edit</button></p>
+      <p class="small">${getLinks(b)}</p>
       <div class="row"><button data-act="finish" data-id="${b.id}">Mark finished</button><button class="link" data-act="unstart" data-id="${b.id}">Move back to nominations</button></div>
     </div>${slip}</div>`;
   const mine = b.progress?.[S.uid], inp = $('#progInput');
@@ -211,6 +266,7 @@ function renderPlan() {
   $('#planList').innerHTML = ps.length ? `<div class="list">` + ps.map(b => `<div class="item">${cover(b,'sm')}
       <div class="body"><span class="label">${esc(b.when || 'Date to be set')}</span><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}</span>
         <span class="small">${grLinks(b)} · <button class="link" data-act="edit-book" data-id="${b.id}">Edit</button></span>
+        <span class="small">${getLinks(b)}</span>
         <div class="row"><button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
           <button class="link" data-act="unplan" data-id="${b.id}">Move to nominations</button>
           <button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`).join('') + `</div>`
@@ -226,6 +282,7 @@ function renderNext() {
       <div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}</span>
         <span class="small muted">${b.by ? 'Nominated by ' + esc(nameOf(b.by)) + '. ' : ''}${v.length && !S.d.settings.anonVotes ? 'Votes: ' + names(v) + '.' : ''}</span>
         <span class="small">${grLinks(b)} · <button class="link" data-act="edit-book" data-id="${b.id}">Edit</button></span>
+        <span class="small">${getLinks(b)}</span>
         <div class="row"><button class="${mine ? 'on' : ''}" data-act="vote" data-id="${b.id}" aria-pressed="${mine}">${mine ? 'Voted' : 'Vote'}</button>
           <button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
           <button data-act="plan" data-id="${b.id}">Schedule</button>
@@ -233,26 +290,107 @@ function renderNext() {
   }).join('') + `</div>` : `<div class="empty">No nominations yet. Add the first one below, or bring in your to-read shelf from <a href="#goodreads">Goodreads</a>.</div>`;
 }
 
+const hostName = m => m.hostId ? nameOf(m.hostId) : (m.host || '');
+// Next host: whoever hosted least recently (never hosted comes first, in the order people joined).
+function hostSuggestion() {
+  const last = {};
+  for (const m of S.d.meetings) if (m.hostId && m.date && daysTo(m.date) <= 0 && (!last[m.hostId] || m.date > last[m.hostId])) last[m.hostId] = m.date;
+  const booked = new Set(S.d.meetings.filter(m => m.hostId && m.date && daysTo(m.date) > 0).map(m => m.hostId));
+  const ms = members().filter(x => !booked.has(x.id));
+  if (!ms.length) return null;
+  const x = [...ms].sort((p, q) => (last[p.id] || '').localeCompare(last[q.id] || ''))[0];
+  return {id: x.id, last: last[x.id] || ''};
+}
+const came = m => m.came && Object.keys(m.came).length ? on(m.came).map(([id]) => id) : on(m.rsvp).filter(([, v]) => v === 'yes').map(([id]) => id);
 function renderMeetings() {
   const sel = $('#mBook'), keep = sel.value;
   sel.innerHTML = `<option value="">Not decided</option>` + S.d.books.filter(b => b.status !== 'finished').map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join('');
   sel.value = keep; if (!sel.value) sel.value = current()?.id || '';
+  const hs = $('#mHostId'), hk = hs.value, sug = hostSuggestion(), ms = members();
+  hs.innerHTML = `<option value="">Not decided</option>` + ms.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  hs.value = S.hostTouched ? hk : (sug?.id || '');
+  $('#hostHint').textContent = sug ? `Next up to host: ${nameOf(sug.id)}${sug.last ? ', who last hosted ' + fmtShort(sug.last) : ", who hasn't hosted yet"}.` : '';
+  if (busy('#meetList', 'meet')) return;
   const up = S.d.meetings.filter(m => m.date && daysTo(m.date) >= 0).sort((a,b) => a.date.localeCompare(b.date));
   const past = S.d.meetings.filter(m => m.date && daysTo(m.date) < 0).sort((a,b) => b.date.localeCompare(a.date));
   const card = (m, isPast) => {
     const r = m.rsvp || {}, by = k => Object.entries(r).filter(([, v]) => v === k).map(([id]) => id), mine = r[S.uid], bk = book(m.bookId);
     const btn = (k, l) => `<button class="${mine === k ? 'on' : ''}" data-act="rsvp" data-id="${m.id}" data-v="${k}" aria-pressed="${mine === k}">${l}</button>`;
+    const bring = (m.bring || []).map(x => `<li>${esc(nameOf(x.by))}: ${esc(x.t)}${x.by === S.uid ? ` <button class="link" data-act="del-bring" data-id="${m.id}" data-n="${esc(x.id)}">Remove</button>` : ''}</li>`).join('');
+    const where = m.place ? `<a href="${esc(mapUrl(m.place))}" target="_blank" rel="noopener">${esc(m.place)}</a>` : '';
+    const bits = [where, hostName(m) ? 'Hosted by ' + esc(hostName(m)) : '', bk ? 'Discussing ' + esc(bk.title) : ''].filter(Boolean).join(' · ');
+    const hostSel = `<label class="small muted inline">Host <select data-hostfor="${m.id}" aria-label="Host">${`<option value="">Not decided</option>` + ms.map(x => `<option value="${x.id}" ${m.hostId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
+    if (isPast) {
+      const c = came(m), guessed = !(m.came && Object.keys(m.came).length);
+      return `<div class="item"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
+      <div class="body"><span class="title">${esc(fmtDate(m.date))}</span><span class="muted small">${bits}</span>
+        <div class="sub"><span class="label">Who came</span><div class="row">${ms.map(x => `<button class="chip ${c.includes(x.id) ? 'on' : ''}" data-act="came" data-id="${m.id}" data-u="${x.id}" aria-pressed="${c.includes(x.id)}">${esc(x.name)}</button>`).join('')}</div>${guessed && c.length ? '<span class="small muted">Filled in from RSVPs. Tap to correct.</span>' : ''}</div>
+        <div class="sub"><span class="label">Liner notes</span>${S.recap === m.id
+          ? `<form class="grid" data-recap="${m.id}"><textarea class="wide" rows="4" maxlength="3000" aria-label="Liner notes: the meeting recap">${esc(m.recap || '')}</textarea><div class="row wide"><button class="primary" type="submit">Save recap</button><button type="button" data-act="recap-cancel">Cancel</button></div></form>`
+          : `${m.recap ? `<p class="recap">${esc(m.recap)}</p><span class="small muted">${m.recapBy ? 'Written by ' + esc(nameOf(m.recapBy)) + '. ' : ''}</span>` : '<span class="small muted">What did you talk about? Best lines, verdicts, what to read next.</span>'}<div class="row"><button data-act="recap" data-id="${m.id}">${m.recap ? 'Edit liner notes' : 'Write the liner notes'}</button></div>`}</div>
+        <div class="row"><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
+    }
     return `<div class="item"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
       <div class="body"><span class="title">${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>
-        <span class="muted small">${[m.place, m.host ? 'Hosted by ' + m.host : '', bk ? 'Discussing ' + bk.title : ''].filter(Boolean).map(esc).join(' · ')}</span>
+        <span class="muted small">${bits}</span>
         ${m.notes ? `<span>${esc(m.notes)}</span>` : ''}
         <span class="small muted">${[['yes','Going'],['maybe','Maybe'],['no',"Can't make it"]].filter(([k]) => by(k).length).map(([k,l]) => `${l} (${by(k).length}): ${names(by(k))}`).join(' · ') || 'No replies yet.'}</span>
-        ${isPast ? '' : `<div class="row">${btn('yes','Going') + btn('maybe','Maybe') + btn('no',"Can't make it")}</div>
-        <span class="small"><a href="${esc(calUrl(m))}" target="_blank" rel="noopener">Add to Google Calendar</a> · <button class="link" data-act="ics" data-id="${m.id}">Calendar file with reminders</button></span>`}
-        <div class="row">${isPast ? '' : `<button data-act="copy-invite" data-id="${m.id}">Copy invite text</button>`}<button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
+        <div class="row">${btn('yes','Going') + btn('maybe','Maybe') + btn('no',"Can't make it")}</div>
+        <div class="sub"><span class="label">Who's bringing what</span>${bring ? `<ul class="bring">${bring}</ul>` : '<span class="small muted">Nothing signed up yet.</span>'}
+          <form class="row" data-bring="${m.id}"><input maxlength="80" placeholder="I'll bring…" aria-label="What you'll bring" style="flex:1 1 180px"><button type="submit">Sign up</button></form></div>
+        <div class="row">${hostSel}</div>
+        <span class="small"><a href="${esc(calUrl(m))}" target="_blank" rel="noopener">Add to Google Calendar</a> · <button class="link" data-act="ics" data-id="${m.id}">Calendar file with reminders</button></span>
+        <div class="row"><button data-act="copy-invite" data-id="${m.id}">Copy invite text</button><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
   };
   $('#meetList').innerHTML = (up.length ? `<div class="list">${up.map(m => card(m)).join('')}</div>` : `<div class="empty">No meetings scheduled. Add a date below and everyone can RSVP here.</div>`)
-    + (past.length ? `<p class="label" style="margin-top:20px">Past meetings</p><div class="list">${past.slice(0,6).map(m => card(m, true)).join('')}</div>` : '');
+    + (past.length ? `<p class="label" style="margin-top:20px">Past meetings</p><div class="list">${past.slice(0, S.allPast ? 999 : 4).map(m => card(m, true)).join('')}</div>`
+      + (past.length > 4 && !S.allPast ? `<p class="small"><button class="link" data-act="all-past">Show all ${past.length} past meetings</button></p>` : '') : '');
+}
+
+/* ---------- stats and year in review ---------- */
+const ratingsOf = b => on(b.ratings).map(([, v]) => v);
+const avgOf = xs => xs.length ? xs.reduce((p, q) => p + q, 0) / xs.length : 0;
+const yearOf = b => b.readIn ? String(b.readIn).slice(0, 4) : b.finishedAt ? String(new Date(b.finishedAt).getFullYear()) : '';
+function renderStats() {
+  const done = S.d.books.filter(b => b.status === 'finished'), box = $('#statsBox');
+  if (!done.length) { box.innerHTML = `<div class="empty">Stats show up once the club has finished books.</div>`; return; }
+  const years = [...new Set(done.map(yearOf).filter(Boolean))].sort().reverse();
+  if (!years.includes(S.statYear)) S.statYear = years[0] || '';
+  const y = S.statYear, yb = done.filter(b => yearOf(b) === y);
+  const rated = done.filter(b => ratingsOf(b).length >= 2).map(b => ({b, avg: avgOf(ratingsOf(b)), spread: Math.max(...ratingsOf(b)) - Math.min(...ratingsOf(b))}));
+  const fav = [...rated].sort((p, q) => q.avg - p.avg).slice(0, 3);
+  const split = rated.filter(x => x.spread >= 2).sort((p, q) => q.spread - p.spread || p.avg - q.avg).slice(0, 3);
+  const talked = b => (b.notes || []).length + (b.questions || []).length;
+  // Year in review
+  const yr = rated.filter(x => yearOf(x.b) === y), top = [...yr].sort((p, q) => q.avg - p.avg)[0], low = [...yr].sort((p, q) => p.avg - q.avg)[0];
+  const most = [...yb].sort((p, q) => talked(q) - talked(p))[0], pagesY = yb.reduce((n, b) => n + (b.pages || 0), 0);
+  const meetY = S.d.meetings.filter(m => m.date?.startsWith(y) && daysTo(m.date) < 0);
+  const review = [`The club read <b>${yb.length}</b> ${yb.length === 1 ? 'book' : 'books'}${pagesY ? `, about <b>${pagesY.toLocaleString()}</b> pages` : ''}${meetY.length ? `, over ${meetY.length} ${meetY.length === 1 ? 'meeting' : 'meetings'}` : ''}.`,
+    top ? `Favorite: <b>${esc(top.b.title)}</b> at ${top.avg.toFixed(1)}/5.` : '',
+    low && top && low.b !== top.b ? `Least loved: <b>${esc(low.b.title)}</b> at ${low.avg.toFixed(1)}/5.` : '',
+    most && talked(most) ? `Most talked about: <b>${esc(most.title)}</b>, with ${talked(most)} notes and questions.` : ''].filter(Boolean);
+  const yearRows = [...new Set(done.map(yearOf))].sort().reverse().map(yy => { const bs = done.filter(b => yearOf(b) === yy), rs = bs.flatMap(ratingsOf);
+    return `<tr><th scope="row">${esc(yy || 'Undated')}</th><td>${bs.length}</td><td>${bs.reduce((n, b) => n + (b.pages || 0), 0).toLocaleString() || '–'}</td><td>${rs.length ? avgOf(rs).toFixed(1) : '–'}</td></tr>`; }).join('');
+  const maxBooks = Math.max(...years.map(yy => done.filter(b => yearOf(b) === yy).length), 1);
+  const bars = [...years].reverse().map(yy => { const n = done.filter(b => yearOf(b) === yy).length;
+    return `<div class="prog"><span>${esc(yy)}</span><div class="bar"><i style="width:${Math.round(n / maxBooks * 100)}%"></i></div><span>${n} ${n === 1 ? 'book' : 'books'}</span></div>`; }).join('');
+  const row = (x, extra) => `<div class="item">${cover(x.b, 'sm')}<div class="body"><span class="title">${esc(x.b.title)}</span><span class="small muted">${extra}</span></div></div>`;
+  const pickers = Object.entries(done.filter(b => b.by && ratingsOf(b).length).reduce((o, b) => ((o[b.by] = o[b.by] || []).push(avgOf(ratingsOf(b))), o), {}))
+    .map(([id, xs]) => ({id, n: xs.length, avg: avgOf(xs)})).sort((p, q) => q.avg - p.avg);
+  const past = S.d.meetings.filter(m => m.date && daysTo(m.date) < 0), ms = members();
+  const att = ms.map(x => ({x, n: past.filter(m => came(m).includes(x.id)).length})).sort((p, q) => q.n - p.n);
+  const readers = ms.map(x => ({x, rated: done.filter(b => b.ratings?.[x.id]).length, notes: S.d.books.reduce((n, b) => n + (b.notes || []).filter(t => t.by === x.id).length + (b.questions || []).filter(t => t.by === x.id).length, 0)}));
+  box.innerHTML = `
+    <div class="block review"><div class="head"><h2>Season in review</h2>${years.length > 1 ? `<select id="statYear" aria-label="Year">${years.map(yy => `<option ${yy === y ? 'selected' : ''}>${esc(yy)}</option>`).join('')}</select>` : `<span class="label">${esc(y)}</span>`}</div>
+      ${review.map(t => `<p>${t}</p>`).join('')}
+      ${yb.length ? `<div class="covers">${yb.map(b => cover(b, 'sm')).join('')}</div>` : ''}</div>
+    <div class="block"><h2>Books by year</h2>${bars}
+      <table class="stats"><thead><tr><th scope="col">Year</th><th scope="col">Books</th><th scope="col">Pages</th><th scope="col">Avg rating</th></tr></thead><tbody>${yearRows}</tbody></table></div>
+    <div class="block"><h2>Club favorites</h2>${fav.length ? fav.map(x => row(x, `${x.avg.toFixed(1)}/5 from ${ratingsOf(x.b).length} ratings`)).join('') : '<p class="small muted">Needs at least two ratings on a book.</p>'}</div>
+    <div class="block"><h2>Most divisive</h2>${split.length ? split.map(x => row(x, `Ratings from ${Math.min(...ratingsOf(x.b))} to ${Math.max(...ratingsOf(x.b))} stars. ${on(x.b.ratings).map(([id, v]) => esc(nameOf(id)) + ' ' + v).join(', ')}`)).join('') : '<p class="small muted">No real disagreements yet: no book has ratings two or more stars apart.</p>'}</div>
+    <div class="block"><h2>Whose picks scored best</h2>${pickers.length ? pickers.map(p => `<div class="prog"><span>${esc(nameOf(p.id))}</span><div class="bar"><i style="width:${Math.round(p.avg / 5 * 100)}%"></i></div><span>${p.avg.toFixed(1)}/5 · ${p.n}</span></div>`).join('') : '<p class="small muted">Counts books nominated on this page once they are finished and rated.</p>'}</div>
+    <div class="block"><h2>Attendance</h2>${past.length ? att.map(a => `<div class="prog"><span>${esc(a.x.name)}</span><div class="bar"><i style="width:${Math.round(a.n / past.length * 100)}%"></i></div><span>${a.n} of ${past.length}</span></div>`).join('') : '<p class="small muted">Shows after the first meeting. Mark who came on each past meeting.</p>'}</div>
+    <div class="block"><h2>Readers</h2>${readers.map(r => `<div class="q"><div class="who-row">${avatar(r.x)}<p><b>${esc(r.x.name)}</b></p></div><span class="small muted">${r.rated} rated · ${r.notes} notes and questions</span></div>`).join('')}</div>`;
 }
 
 /* ---------- turn rotation ---------- */
@@ -380,9 +518,12 @@ function renderShelf() {
   const done = S.d.books.filter(b => b.status === 'finished').sort((a,b) => (b.finishedAt||0) - (a.finishedAt||0));
   const all = done.flatMap(b => on(b.ratings).map(([, v]) => v)), pages = done.reduce((n,b) => n + (b.pages||0), 0);
   $('#shelfStats').textContent = done.length ? `${done.length} ${done.length === 1 ? 'book' : 'books'}${pages ? ' · ' + pages.toLocaleString() + ' pages' : ''}${all.length ? ' · club average ' + (all.reduce((a,b) => a+b, 0) / all.length).toFixed(1) + '/5' : ''}` : '';
+  $('#shelfGrid').hidden = done.length < 2;
+  $('#shelfGrid').innerHTML = done.map(b => { const rs = ratingsOf(b);
+    return `<button class="link" data-act="jump" data-id="${b.id}" style="display:flex;flex-direction:column;gap:6px;text-align:left;color:inherit;min-width:0">${cover(b)}<span class="r">${rs.length ? '★ ' + avgOf(rs).toFixed(1) : 'Not rated'}</span></button>`; }).join('');
   $('#shelfList').innerHTML = done.length ? `<div class="list">` + done.map(b => {
     const rs = on(b.ratings), avg = rs.length ? (rs.reduce((n,[, v]) => n+v, 0) / rs.length).toFixed(1) : null, mine = b.ratings?.[S.uid] || 0;
-    return `<div class="item">${cover(b,'sm')}<div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}${b.readIn ? ' · read in ' + esc(b.readIn) : b.finishedAt ? ' · finished ' + new Date(b.finishedAt).toLocaleDateString(undefined,{month:'short',year:'numeric'}) : ''}</span>
+    return `<div class="item" id="s-${b.id}">${cover(b,'sm')}<div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}${b.readIn ? ' · read in ' + esc(b.readIn) : b.finishedAt ? ' · finished ' + new Date(b.finishedAt).toLocaleDateString(undefined,{month:'short',year:'numeric'}) : ''}</span>
       <span class="small">${avg ? `Club rating <b>${avg}</b>/5. ${rs.map(([id, v]) => esc(nameOf(id)) + ' ' + v).join(', ')}` : '<span class="muted">Not rated yet</span>'}</span>
       <div class="row"><span class="small muted">Your rating</span><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n => `<button data-act="rate" data-id="${b.id}" data-n="${n}" aria-label="${n} of 5" aria-pressed="${n <= mine}">${n <= mine ? '★' : '☆'}</button>`).join('')}</span></div>
       ${(b.notes || []).length ? (() => { const ns = sortNotes(b.notes), qn = ns.filter(n => n.kind === 'quote').length, cn = ns.length - qn;
@@ -396,7 +537,7 @@ function renderMembers() {
   $('#memCount').textContent = ms.length ? ms.length + (ms.length === 1 ? ' member' : ' members') : '';
   $('#memList').innerHTML = ms.length ? `<div class="list">` + ms.map(x => {
     const rated = S.d.books.filter(b => b.status === 'finished' && b.ratings?.[x.id]).length;
-    return `<div class="q"><p><b>${esc(x.name)}</b>${x.id === S.uid ? ' <span class="muted small">(you)</span>' : ''}</p><span class="small muted">${rated ? rated + ' rated' : ''}</span></div>`;
+    return `<div class="q"><div class="who-row">${avatar(x)}<p><b>${esc(x.name)}</b>${x.id === S.uid ? ' <span class="muted small">(you)</span>' : ''}</p></div><span class="small muted">${rated ? rated + ' rated' : ''}</span></div>`;
   }).join('') + `</div>` : `<div class="empty">Nobody has signed in yet.</div>`;
 }
 
@@ -415,14 +556,32 @@ function renderImport() {
 
 function render() {
   $('#clubName').textContent = S.d.name || 'Our Book Club';
-  document.title = (S.d.name || 'Book Club') + ' Ledger';
+  document.title = S.d.name || 'Book Club';
   $('#meName').textContent = S.d.members[S.uid]?.name || S.joinName || '';
-  route(); renderNow(); renderTalk(); renderPlan(); renderTurn(); renderNext(); renderPolls(); renderMeetings(); renderShelf(); renderMembers(); renderImport();
+  route(); renderNow(); renderTalk(); renderPlan(); renderTurn(); renderNext(); renderPolls(); renderMeetings(); renderShelf(); renderStats(); renderMembers(); renderImport();
 }
 
 /* ---------- actions ---------- */
 function armed(el, label = 'Tap again to remove') { if (el.dataset.armed) return true; el.dataset.armed = '1'; el.textContent = label; return false; }
 const acts = {
+  sugg(el) {
+    const f = el.dataset.f, x = S.sugg[f][+el.dataset.i]; if (!x) return;
+    const p = f === 'b' ? 'b' : 'be';
+    $('#' + p + 'Title').value = x.title; if (x.author) $('#' + p + 'Author').value = x.author; if (x.pages) $('#' + p + 'Pages').value = x.pages;
+    S.pick[f] = {title: x.title, olCover: x.olCover}; if (f === 'be') $('#beNoCover').checked = false;
+    S.sugg[f] = []; renderSugg(f); $('#' + p + 'Title').focus();
+  },
+  'sugg-close'(el) { const f = el.dataset.f; S.sugg[f] = []; renderSugg(f); },
+  'be-lookup'() { const q = [$('#beTitle').value, $('#beAuthor').value].filter(Boolean).join(' '); lookUp('be', q); toast('Looking up on Open Library…'); },
+  came(el) { const id = el.dataset.id, u = el.dataset.u;
+    mutate(d => { const m = d.meetings.find(x => x.id === id); if (!m) return;
+      const c = m.came && Object.keys(m.came).length ? {...m.came} : Object.fromEntries(on(m.rsvp).filter(([, v]) => v === 'yes').map(([k]) => [k, true]));
+      c[u] = !c[u]; m.came = c; }); },
+  recap(el) { S.recap = el.dataset.id; renderMeetings(); $(`form[data-recap="${el.dataset.id}"] textarea`)?.focus(); },
+  'recap-cancel'() { S.recap = null; document.activeElement?.blur(); renderMeetings(); },
+  'del-bring'(el) { const id = el.dataset.id, n = el.dataset.n; mutate(d => { const m = d.meetings.find(x => x.id === id); if (m) m.bring = (m.bring || []).filter(x => x.id !== n); }); },
+  'all-past'() { S.allPast = true; renderMeetings(); },
+  jump(el) { const t = document.getElementById('s-' + el.dataset.id); if (t) { t.scrollIntoView({behavior: 'smooth', block: 'start'}); t.animate?.([{background: 'var(--accent-soft)'}, {background: 'transparent'}], {duration: 1400}); } },
   'sign-out'() { signOut(auth); },
   'edit-club'() { S.edit = 'club'; const i = $('#editInput'); i.value = S.d.name || ''; i.placeholder = 'Club name'; $('#editRow').hidden = false; i.focus(); },
   'edit-me'() { S.edit = 'me'; const i = $('#editInput'); i.value = S.d.members[S.uid]?.name || ''; i.placeholder = 'Name the club sees'; $('#editRow').hidden = false; i.focus(); },
@@ -435,6 +594,8 @@ const acts = {
     const b = book(el.dataset.id); if (!b) return; S.editBook = b.id;
     $('#beHead').textContent = 'Edit ' + b.title; $('#beTitle').value = b.title || ''; $('#beAuthor').value = b.author || ''; $('#bePages').value = b.pages || '';
     $('#beGr').value = b.grId ? 'https://www.goodreads.com/book/show/' + b.grId : ''; $('#beWhen').value = b.when || ''; $('#beWhenWrap').hidden = b.status !== 'planned';
+    $('#beNoCover').checked = false; S.pick.be = null; S.sugg.be = []; renderSugg('be');
+    $('#beCoverNote').textContent = b.olCover ? 'Has a cover from Open Library.' : 'No cover yet.';
     $('#bookEdit').hidden = false; $('#bookEdit').scrollIntoView({block: 'start'}); $('#beTitle').focus();
   },
   'edit-book-cancel'() { $('#bookEdit').hidden = true; S.editBook = null; },
@@ -523,7 +684,9 @@ $('#bookEdit').addEventListener('submit', e => {
   const link = $('#beGr').value.trim(), g = parseGr(link);
   if (link && !g) { toast("That doesn't look like a Goodreads book link. It should contain /book/show/ followed by a number."); return; }
   const upd = {title, author: $('#beAuthor').value.trim(), pages: parseInt($('#bePages').value, 10) || 0, grId: g?.grId || '', when: $('#beWhen').value.trim()};
-  $('#bookEdit').hidden = true; S.editBook = null;
+  if ($('#beNoCover').checked) Object.assign(upd, {olCover: 0, olTried: true});
+  else if (S.pick.be?.olCover) Object.assign(upd, {olCover: S.pick.be.olCover, olTried: true});
+  $('#bookEdit').hidden = true; S.editBook = null; S.pick.be = null; S.sugg.be = []; renderSugg('be');
   mutate(d => { const b = find(d, id); if (b) { Object.assign(b, upd); if (b.status !== 'planned') delete b.when; } }, 'Book saved.');
 });
 $('#pollForm').addEventListener('submit', e => {
@@ -532,7 +695,7 @@ $('#pollForm').addEventListener('submit', e => {
   if (!options.length) { toast('Add at least one date.'); return; }
   const bk = book($('#pBook').value);
   const pl = {id: nid(), title: $('#pTitle').value.trim() || toDate(options.map(o => o.date).sort()[0]).toLocaleDateString(undefined, {month: 'long'}) + ' meeting', bookId: bk?.id || '', place: $('#pPlace').value.trim(), options, votes: {}, by: S.uid, at: Date.now()};
-  resetPollForm(); mutate(d => { d.polls.push(pl); }, 'Dates proposed. Everyone can mark which work.');
+  resetPollForm(); $('#pollForm').closest('details')?.removeAttribute('open'); mutate(d => { d.polls.push(pl); }, 'Dates proposed. Everyone can mark which work.');
   $('#pollList').scrollIntoView({block: 'start'});
 });
 document.addEventListener('submit', e => {
@@ -541,19 +704,44 @@ document.addEventListener('submit', e => {
   const o = {id: nid(), date: di.value, time: ti.value}, pid = f.dataset.addopt; document.activeElement?.blur();
   mutate(d => { const pl = d.polls.find(x => x.id === pid); if (pl) pl.options = [...pl.options, o]; });
 });
-document.addEventListener('focusout', () => setTimeout(() => { if (S.pollStale && !$('#pollList').contains(document.activeElement)) renderPolls(); }, 0));
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (S.pollStale && !$('#pollList').contains(document.activeElement)) renderPolls();
+  if (S.stale.meet && !$('#meetList').contains(document.activeElement)) renderMeetings();
+}, 0));
+$('#mHostId').addEventListener('change', () => { S.hostTouched = true; });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('select[data-hostfor]')) { const id = t.dataset.hostfor, v = t.value; t.blur(); mutate(d => { const m = d.meetings.find(x => x.id === id); if (m) { m.hostId = v; m.host = ''; } }, v ? nameOf(v) + ' is hosting.' : 'Host cleared.'); }
+  if (t.id === 'statYear') { S.statYear = t.value; renderStats(); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-bring]'), r = e.target.closest('form[data-recap]'); if (!f && !r) return; e.preventDefault();
+  if (f) { const i = f.querySelector('input'), t = i.value.trim().slice(0, 80), id = f.dataset.bring, x = {id: nid(), by: S.uid, t}; if (!t) return; i.value = ''; i.blur();
+    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) m.bring = [...(m.bring || []), x]; }, 'Signed up.'); }
+  if (r) { const t = r.querySelector('textarea').value.trim().slice(0, 3000), id = r.dataset.recap, u = S.uid; S.recap = null; document.activeElement?.blur();
+    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) { m.recap = t; m.recapBy = t ? u : ''; } }, 'Liner notes saved.'); }
+});
+// Phone app: show how to add it to the home screen, unless it's already open from there.
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+$('#installBlock').hidden = !!standalone;
+$('#installIos').hidden = !/iPhone|iPad|iPod/.test(navigator.userAgent) && /Android/.test(navigator.userAgent);
+$('#installAndroid').hidden = /iPhone|iPad|iPod/.test(navigator.userAgent);
 resetPollForm();
-$('#bGr').addEventListener('input', e => { const g = parseGr(e.target.value); if (g && !$('#bTitle').value) $('#bTitle').value = g.title; });
+$('#bGr').addEventListener('input', e => { const g = parseGr(e.target.value); if (g && !$('#bTitle').value) { $('#bTitle').value = g.title; lookUp('b', g.title); } });
+$('#bTitle').addEventListener('input', e => { if (S.pick.b && S.pick.b.title !== e.target.value) S.pick.b = null; lookUp('b', e.target.value); });
 $('#bookForm').addEventListener('submit', e => {
   e.preventDefault(); const title = $('#bTitle').value.trim(); if (!title) return;
   const b = {id: nid(), title, author: $('#bAuthor').value.trim(), pages: parseInt($('#bPages').value, 10) || 0, grId: parseGr($('#bGr').value)?.grId || '', status: 'nominated', by: S.uid, addedAt: Date.now(), votes: {}, progress: {}, ratings: {}, questions: []};
   const when = $('#bWhen').value.trim(); if (when) { b.status = 'planned'; b.when = when; }
+  if (S.pick.b?.olCover && S.pick.b.title === title) { b.olCover = S.pick.b.olCover; b.olTried = true; }
+  S.pick.b = null; S.sugg.b = []; renderSugg('b');
+  e.target.closest('details')?.removeAttribute('open');
   e.target.reset(); mutate(d => { d.books.push(b); }, when ? 'Added to the schedule.' : 'Nominated.');
 });
 $('#meetForm').addEventListener('submit', e => {
   e.preventDefault();
-  const m = {id: nid(), date: $('#mDate').value, time: $('#mTime').value, place: $('#mPlace').value.trim(), host: $('#mHost').value.trim(), bookId: $('#mBook').value, notes: $('#mNotes').value.trim(), rsvp: {}};
-  e.target.reset(); mutate(d => { d.meetings.push(m); }, 'Meeting added.');
+  const m = {id: nid(), date: $('#mDate').value, time: $('#mTime').value, place: $('#mPlace').value.trim(), host: '', hostId: $('#mHostId').value, bookId: $('#mBook').value, notes: $('#mNotes').value.trim(), rsvp: {}, bring: []};
+  e.target.reset(); S.hostTouched = false; e.target.closest('details')?.removeAttribute('open'); mutate(d => { d.meetings.push(m); }, 'Meeting added.');
 });
 $('#csvFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;

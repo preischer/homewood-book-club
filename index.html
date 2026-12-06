@@ -4,129 +4,201 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://homewood-book-club.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://openlibrary.org https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://homewood-book-club.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Book Club Ledger</title>
+<title>Homewood Book Club</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1F3A2C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Book Club">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a library circulation desk. One column of ledger sections under a tabbed header; the next meeting is a due-date slip. */
+/* Look: Shannon Library's reading rooms. Green-shaded reading lamps, oak tables, brass, parchment. */
 :root{
-  --bg:#EDF1EC; --surface:#FAFCF9; --fg:#16231D; --muted:#56655C; --line:#CBD5CC;
-  --accent:#7A2E5A; --accent-fg:#FFFFFF; --stamp:#B5521B; --ok:#1F6B45; --fill:#DDE5DD;
-  --c1:#234E3F; --c2:#7A2E5A; --c3:#2C4A7C; --c4:#8A4B14; --c5:#4A3F6B; --cover-fg:#F6F2E8;
-  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
-  --body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  color-scheme:light;
+  --bg:#F2EDE2; --surface:#FFFCF5; --raised:#F8F3E8; --fg:#1D2620; --muted:#5E665F; --line:#DED5C3;
+  --ink:#1F3A2C; --accent:#2D5A43; --accent-fg:#FFFFFF; --accent-soft:#E3ECE4; --rule:#B08A3E; --stamp:#8C4A2F; --ok:#2D5A43; --fill:#E8E0CF;
+  --c1:#2D5A43; --c2:#6B3A2E; --c3:#3B4B63; --c4:#8A6A2E; --c5:#4F4A3A; --cover-fg:#FBF6EC;
+  --shadow:0 1px 2px rgba(40,35,20,.06),0 4px 14px rgba(40,35,20,.07);
+  --display:"Libre Caslon Display",Georgia,serif; --display-weight:400; --display-track:.01em;
+  --serif:"Libre Caslon Text",Georgia,serif; --body:"Instrument Sans",system-ui,-apple-system,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --label-font:400 .8rem/1.3 var(--serif); --label-track:.1em; --label-variant:small-caps; --label-case:lowercase;
+  --head-bg:#1F3A2C; --head-fg:#F7F1E3; --head-muted:#B9C6BC; --head-line:#B08A3E; --head-link:#E3C98C; --nav-font:400 .95rem var(--serif);
+  --block-top:3px solid #B08A3E; --radius:6px; color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root{
-  --bg:#111814; --surface:#19231D; --fg:#E3EAE3; --muted:#9AA9A0; --line:#2F3D35;
-  --accent:#E09AC4; --accent-fg:#22101B; --stamp:#EBA263; --ok:#7FD0A2; --fill:#243029; color-scheme:dark}}
+@media (prefers-color-scheme: dark){:root{--bg:#121914; --surface:#1A231D; --raised:#202B24; --fg:#ECE6D8; --muted:#A8B2AA; --line:#2F3B33; --ink:#0E1511; --accent:#8CC4A2; --accent-fg:#0E1511; --accent-soft:#24362B; --rule:#C9A35A; --stamp:#D99070; --ok:#8CC4A2; --fill:#2F3B33; --head-bg:#0E1511; --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25); color-scheme:dark}}
 
 *{box-sizing:border-box}
-html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--body)}
+html{padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
-.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1,h2{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
-h1{font-size:clamp(1.7rem,5vw,2.4rem);font-weight:700}
-h2{font-size:1.35rem;font-weight:700}
+.wrap{max-width:820px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;margin:0;line-height:1.2;font-weight:700;letter-spacing:0}
+h1{font-size:clamp(1.45rem,5vw,2.1rem)}
+h2{font-size:1.3rem}
 p{margin:0}
-a{color:var(--accent)}
+a{color:var(--accent);text-underline-offset:2px;text-decoration-thickness:1px}
 .muted{color:var(--muted)} .small{font-size:.875rem}
-.label{font:500 .72rem/1.3 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.label{font:var(--label-font);letter-spacing:var(--label-track);font-variant:var(--label-variant);text-transform:var(--label-case);color:var(--muted)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-.top{border-bottom:1px solid var(--line);padding-block:20px 0}
-.top .wrap{display:flex;flex-direction:column;gap:10px}
-.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
-.who{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-nav{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
-nav a{padding:10px 12px;text-decoration:none;color:var(--muted);font-weight:500;white-space:nowrap;border-bottom:3px solid transparent}
-nav a.on{color:var(--fg);border-color:var(--accent)}
-nav a:hover{color:var(--fg)}
+/* header */
+.top{position:sticky;top:0;z-index:20;background:var(--head-bg);color:var(--head-fg);border-bottom:1px solid var(--head-line);padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.top .wrap{display:flex;flex-direction:column;gap:0}
+.top .who{font-size:.8rem;color:var(--head-muted)}
+.top .who b{color:var(--head-fg)}
+.top a,.top button.link{color:var(--head-link)}
+#editRow{padding:8px 0}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.brand h1{font-family:var(--display);font-weight:var(--display-weight);letter-spacing:var(--display-track);color:var(--head-fg)}
+.who{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+nav{display:flex;gap:2px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none;margin-inline:-6px}
+nav::-webkit-scrollbar{display:none}
+nav a{padding:7px 10px;text-decoration:none;color:var(--head-muted)!important;font:var(--nav-font);white-space:nowrap;border-bottom:2px solid transparent}
+nav a.on{color:var(--head-fg)!important;border-color:var(--rule)}
+nav a:not(.on):hover{color:var(--head-fg)!important}
 
-main{padding-block:24px 64px;display:flex;flex-direction:column;gap:28px}
-section.view{display:flex;flex-direction:column;gap:28px}
-.block{display:flex;flex-direction:column;gap:12px}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
-.notice{border:1px solid var(--stamp);padding:10px 14px;border-radius:6px;background:var(--surface)}
-.empty{border:1px dashed var(--line);border-radius:8px;padding:20px;color:var(--muted)}
+main{padding-block:22px 72px;display:flex;flex-direction:column;gap:18px}
+section.view{display:flex;flex-direction:column;gap:18px}
+.block{display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-top:var(--block-top);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);min-width:0}
+.block .block{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 10px}
+.notice{border:1px solid var(--stamp);padding:10px 14px;border-radius:12px;background:var(--surface)}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:18px;color:var(--muted);background:var(--raised)}
 
-button{font:500 .9rem var(--body);border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 12px;border-radius:6px;cursor:pointer}
-button:hover{border-color:var(--fg)}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button{font:600 .88rem var(--body);border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px;border-radius:4px;cursor:pointer;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+@media (prefers-color-scheme: dark){button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}}
+button.primary:hover{filter:brightness(1.08)}
 button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-button.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;font-size:.875rem}
-button:disabled{opacity:.5;cursor:not-allowed}
-input,select,textarea{font:400 1rem var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
-form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
-form.grid label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+button.link{border:0;background:none;padding:0;color:var(--accent);font-size:.875rem;font-weight:600;border-radius:0}
+button.link:hover{text-decoration:underline}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:400 1rem var(--body);color:var(--fg);background:var(--raised);border:1px solid var(--line);border-radius:4px;padding:9px 11px;width:100%;min-width:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px;box-shadow:var(--shadow)}
+.block form.grid,.adder form.grid{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+form.grid label{display:flex;flex-direction:column;gap:5px;font-size:.8rem;font-weight:600;color:var(--muted)}
 form.grid .wide{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
-/* sign-in gate: a library card */
+/* folded-away forms: "Add a book" and friends open on tap */
+details.adder>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+details.adder>summary::-webkit-details-marker{display:none}
+details.adder>summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:600 1.3rem/1 var(--body);transition:transform .2s}
+details.adder{border-top-color:var(--rule)}
+details.adder[open]>summary::after{transform:rotate(45deg)}
+details.adder>summary h2{font-size:1.15rem}
+
+/* sign-in gate */
 .gate{min-height:100vh;display:grid;place-items:center;padding-block:32px}
-.card{width:min(100%,420px);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:28px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 var(--line)}
-.card .rule{border-top:1px dashed var(--line)}
-.gbtn{display:inline-flex;align-items:center;gap:10px;justify-content:center;padding:10px 16px;font-size:1rem}
+.card{width:min(100%,420px);background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--ink);border-radius:6px;padding:30px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.card h1{font-family:var(--display);font-weight:400}
+.card .rule{border-top:1px solid var(--line)}
+.gbtn{display:inline-flex;align-items:center;gap:10px;justify-content:center;padding:11px 18px;font-size:1rem}
 .gbtn svg{width:18px;height:18px;flex:none}
 
-/* generated covers: cover art isn't loaded, so each book gets a cloth-bound stand-in */
-.cover{flex:none;width:112px;aspect-ratio:2/3;max-width:100%;border-radius:3px 6px 6px 3px;color:var(--cover-fg);padding:12px 10px 10px 16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:inset 6px 0 0 rgba(0,0,0,.22)}
-.cover .ct{font:700 .95rem/1.1 var(--display);overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
-.cover .ca{font:400 .62rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;overflow:hidden;max-height:2.4em}
-.cover.sm{width:52px;padding:6px 4px 4px 9px;box-shadow:inset 4px 0 0 rgba(0,0,0,.22)}
+/* covers: real art from Open Library when there is one, a cloth-bound stand-in otherwise */
+.cover{flex:none;width:112px;aspect-ratio:2/3;max-width:100%;border-radius:3px 7px 7px 3px;color:var(--cover-fg);padding:12px 10px 10px 16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:inset 5px 0 0 rgba(0,0,0,.2),0 2px 4px rgba(40,25,10,.18),0 8px 18px rgba(40,25,10,.16)}
+.cover .ct{font:400 .98rem/1.1 var(--display);overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cover .ca{font:600 .58rem/1.2 var(--body);text-transform:uppercase;letter-spacing:.08em;overflow:hidden;max-height:2.4em;opacity:.85}
+.cover.sm{width:52px;padding:6px 4px 4px 9px;box-shadow:inset 3px 0 0 rgba(0,0,0,.2),0 1px 3px rgba(40,25,10,.2),0 4px 10px rgba(40,25,10,.12)}
 .cover.sm .ct{font-size:.5rem;-webkit-line-clamp:4} .cover.sm .ca{display:none}
-.c1{background:var(--c1)}.c2{background:var(--c2)}.c3{background:var(--c3)}.c4{background:var(--c4)}.c5{background:var(--c5)}
+.c1{background:linear-gradient(160deg,var(--c1),color-mix(in srgb,var(--c1) 70%,#000))}.c2{background:linear-gradient(160deg,var(--c2),color-mix(in srgb,var(--c2) 70%,#000))}.c3{background:linear-gradient(160deg,var(--c3),color-mix(in srgb,var(--c3) 70%,#000))}.c4{background:linear-gradient(160deg,var(--c4),color-mix(in srgb,var(--c4) 70%,#000))}.c5{background:linear-gradient(160deg,var(--c5),color-mix(in srgb,var(--c5) 70%,#000))}
 
-.current{display:flex;flex-wrap:wrap;gap:20px}
-.current .info{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:10px}
-.slip{flex:1 1 220px;border:1px dashed var(--muted);border-radius:4px;padding:14px;font-family:var(--mono);font-size:.82rem;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
-.stampdate{align-self:flex-start;border:2px solid var(--stamp);color:var(--stamp);padding:4px 10px;font:500 1.25rem/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;transform:rotate(-2deg);border-radius:3px}
-.stampdate.sm{font-size:.8rem;display:inline-block;padding:3px 6px}
+/* now reading: the hero card */
+.current{display:flex;flex-wrap:wrap;gap:20px;background:radial-gradient(ellipse at 15% 0%,var(--accent-soft),var(--surface) 65%);border:1px solid var(--line);border-top:3px solid var(--rule);border-radius:6px;padding:20px;box-shadow:var(--shadow)}
+.current .cover{width:132px}
+.current .info{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.current h2{font:400 clamp(1.7rem,6.5vw,2.3rem)/1.1 var(--display)}
+.slip{flex:1 1 220px;border:1px dashed var(--muted);border-radius:12px;padding:14px;font-size:.9rem;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.stampdate{align-self:flex-start;border:2px solid var(--stamp);color:var(--stamp);padding:4px 10px;font:500 1.2rem/1.1 var(--mono);letter-spacing:.06em;text-transform:uppercase;transform:rotate(-2deg);border-radius:4px}
+.stampdate.sm{font-size:.78rem;display:inline-block;padding:3px 6px}
+#comingUp{padding:0 4px}
 
-.list{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.list{display:flex;flex-direction:column}
 .item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.list>.item:first-child{padding-top:4px}
+.list>.item:last-child{border-bottom:0;padding-bottom:0}
 .item .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.item .title{font:700 1.05rem/1.2 var(--display);overflow-wrap:anywhere}
-.tally{flex:none;width:56px;text-align:center;font-family:var(--mono)}
-.tally b{display:block;font-size:1.5rem;line-height:1;font-weight:500}
-.bar{height:8px;background:var(--fill);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--ok)}
-.prog{display:grid;grid-template-columns:minmax(70px,130px) 1fr 8.5em;gap:10px;align-items:center;font-size:.9rem}
-.prog span:last-child{font:400 .8rem var(--mono);font-variant-numeric:tabular-nums;text-align:right}
-.stars button{border:0;background:none;padding:2px;font-size:1.25rem;color:var(--stamp);line-height:1}
-.q{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.item .title{font:700 1.05rem/1.25 var(--serif);overflow-wrap:anywhere}
+.tally{flex:none;width:52px;text-align:center}
+.tally b{display:block;font:400 1.7rem/1 var(--display);color:var(--ink)}
+@media (prefers-color-scheme: dark){.tally b{color:var(--fg)}}
+.bar{height:10px;background:var(--fill);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--rule));border-radius:999px}
+.prog{display:grid;grid-template-columns:minmax(70px,130px) 1fr 6.5em;gap:12px;align-items:center;font-size:.92rem;padding:4px 0}
+.prog span:last-child{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.stars{display:inline-flex}
+.stars button{border:0;background:none;padding:2px 3px;font-size:1.35rem;color:var(--stamp);line-height:1;border-radius:4px}
+.q{padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:center}
+.q:last-child{border-bottom:0}
 .q p{min-width:0;overflow-wrap:anywhere}
 .steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;max-width:65ch}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:calc(100% - 32px);z-index:30}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:11px 18px;border-radius:999px;max-width:calc(100% - 32px);z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.2);font-weight:500}
 .poll-list{display:flex;flex-direction:column;gap:14px}
-.poll{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
-.poll h3{font:700 1.1rem/1.2 var(--display);margin:0}
+.poll{display:flex;flex-direction:column;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:14px}
+.poll h3{font-size:1.1rem}
 .opt{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
 .otop{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
-.otop .count{margin-left:auto;font:400 .8rem var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.otop .count{margin-left:auto;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.opt.best{background:color-mix(in srgb,var(--ok) 9%,transparent);margin-inline:-14px;padding-inline:14px;border-radius:10px}
 .opt.best .title,.opt.best .label{color:var(--ok)}
-button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
+button.chip{padding:5px 12px;font-size:.82rem}
 #pOpts{display:flex;flex-direction:column;gap:8px}
 .notes{display:flex;flex-direction:column;gap:12px}
 .note{border-left:3px solid var(--line);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .note.quote{border-left-color:var(--accent)}
 .note p,.note blockquote{overflow-wrap:anywhere;white-space:pre-wrap}
-.note blockquote{margin:0;font-size:1.02rem;font-style:italic}
+.note blockquote{margin:0;font:italic 400 1.05rem/1.55 var(--serif)}
 .nmeta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 textarea{resize:vertical}
-.turn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px dashed var(--muted);border-radius:6px;padding:12px 14px;background:var(--surface)}
+.turn{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;border:0;border-left:4px solid var(--rule);border-radius:4px;padding:14px 16px;background:var(--accent-soft)}
 .check{display:flex;gap:10px;align-items:center;font-weight:500}
-.check input{width:auto}
+.check input{width:auto;accent-color:var(--accent)}
 .rot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rot:last-child{border-bottom:0}
 .rot b{min-width:7em}
 .rot .label{margin-right:auto}
 .rot.off b{color:var(--muted);text-decoration:line-through}
-@media (max-width:480px){.cover{width:88px}.cover .ct{font-size:.78rem}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;font:600 .85rem var(--body);color:#fff}
+.who-row{display:flex;align-items:center;gap:10px}
+/* bookshelf: the finished books as a wall of covers */
+.shelfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:16px 12px;padding:4px 0 6px}
+.shelfgrid button:hover{text-decoration:none}
+.shelfgrid .cover{width:100%}
+.shelfgrid .cover .ct{font-size:.72rem}
+.shelfgrid .cover .ca{display:none}
+.shelfgrid .r{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:480px){.cover{width:88px}.current .cover{width:104px}.cover .ct{font-size:.78rem}.item{gap:12px}.prog{grid-template-columns:minmax(60px,88px) 1fr 5.5em}.block{padding:16px}.current{padding:16px}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+/* the Music Library's touch: a five-line staff with a note on it, used as a divider */
+.staff{height:22px;position:relative;background:repeating-linear-gradient(to bottom,transparent 0 4px,var(--line) 4px 5px) 0 0/100% 25px no-repeat;opacity:.95}
+.staff::after{content:"\266A";position:absolute;left:18px;top:-3px;font:400 1.35rem/1 var(--serif);color:var(--rule)}
+.colophon{padding-block:8px 40px;display:flex;flex-direction:column;gap:10px;color:var(--muted);font:italic 400 .85rem/1.55 var(--serif);max-width:820px}
+.colophon p{max-width:62ch}
+
+/* covers from Open Library sit over the colored placeholder; if one fails to load it is removed and the placeholder shows */
+.cover{position:relative}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.sugg{display:flex;flex-direction:column;gap:6px}
+.sg{display:flex;gap:10px;align-items:center;text-align:left;padding:8px}
+.sg>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sg b{overflow-wrap:anywhere}
+.sub{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:8px}
+.bring{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.recap{white-space:pre-wrap;margin:0}
+label.inline{display:flex;align-items:center;gap:8px}
+label.inline select{width:auto}
+table.stats{width:100%;border-collapse:collapse;margin-top:12px;font-size:.9rem}
+table.stats th,table.stats td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+table.stats th:first-child{text-align:left}
+.review p{margin:6px 0;max-width:65ch}
+.review select{width:auto}
+.covers{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -134,7 +206,7 @@ textarea{resize:vertical}
 <div class="gate wrap" id="gate">
   <div class="card">
     <span class="label">Members only</span>
-    <h1 id="gateTitle">Book Club Ledger</h1>
+    <h1 id="gateTitle">Homewood Book Club</h1>
     <p class="muted" id="gateMsg">Loading…</p>
     <div class="row" id="gateSignIn" hidden>
       <button class="primary gbtn" id="signInBtn" type="button">
@@ -152,15 +224,14 @@ textarea{resize:vertical}
 <header class="top"><div class="wrap">
   <div class="brand">
     <h1 id="clubName">Our Book Club</h1>
-    <button class="link" data-act="edit-club">Rename club</button>
   </div>
   <form class="row" id="editRow" hidden>
     <input id="editInput" maxlength="60" style="max-width:280px" aria-label="New name">
     <button class="primary" type="submit">Save</button><button type="button" data-act="edit-cancel">Cancel</button>
   </form>
-  <div class="who small muted">Signed in as <b id="meName"></b> <button class="link" data-act="edit-me">Change display name</button> <button class="link" data-act="sign-out">Sign out</button></div>
+  <div class="who small muted">Signed in as <b id="meName"></b> · <button class="link" data-act="sign-out">Sign out</button></div>
   <nav aria-label="Sections">
-    <a href="#now">Now reading</a><a href="#next">Up next</a><a href="#meetings">Meetings</a><a href="#shelf">Shelf</a><a href="#members">Members</a><a href="#goodreads">Goodreads</a>
+    <a href="#now">Reading Room</a><a href="#next">Up next</a><a href="#meetings">Meetings</a><a href="#shelf">The Stacks</a><a href="#stats">Archives</a><a href="#members">Members</a><a href="#goodreads">Goodreads</a>
   </nav>
 </div></header>
 
@@ -173,6 +244,8 @@ textarea{resize:vertical}
     <label>Pages<input id="bePages" type="number" min="1" inputmode="numeric"></label>
     <label id="beWhenWrap">Planned for<input id="beWhen" maxlength="60"></label>
     <label class="wide">Goodreads link<input id="beGr" placeholder="https://www.goodreads.com/book/show/…"></label>
+    <div class="row wide"><span class="small muted" id="beCoverNote"></span><button type="button" data-act="be-lookup">Look up details and cover</button><label class="check small"><input type="checkbox" id="beNoCover"> Use a plain cover</label></div>
+    <div class="sugg wide" id="beSugg" hidden></div>
     <div class="row wide"><button class="primary" type="submit">Save book</button><button type="button" data-act="edit-book-cancel">Cancel</button></div>
   </form>
 
@@ -186,7 +259,7 @@ textarea{resize:vertical}
         <input id="progInput" type="number" min="0" inputmode="numeric" style="width:110px">
         <button class="primary" type="submit">Update</button>
       </form>
-      <div id="progList" class="block"></div>
+      <div id="progList"></div>
     </div>
     <div class="block" id="talkBlock" hidden>
       <div class="head"><h2>Notes and passages</h2><span class="label">Hidden until each reader reaches the page</span></div>
@@ -199,7 +272,8 @@ textarea{resize:vertical}
       </form>
     </div>
     <div class="block" id="qBlock" hidden>
-      <h2>Discussion questions</h2>
+      <div class="head"><h2>Program notes</h2><span class="label">Questions for the meeting</span></div>
+      <div class="staff" aria-hidden="true"></div>
       <div id="qList"></div>
       <form class="row" id="qForm">
         <input id="qInput" maxlength="400" placeholder="Add a question for the meeting" style="flex:1 1 240px" aria-label="Question">
@@ -223,17 +297,18 @@ textarea{resize:vertical}
       <p class="small muted" style="max-width:65ch">Copies a prompt with the club's shelf, ratings and plans, and opens Claude in a new tab. Paste it in if it isn't filled in already.</p>
       <div class="row"><button data-act="ideas">Ask Claude for suggestions</button></div>
     </div>
-    <div class="block">
-      <h2>Add a book</h2>
+    <details class="block adder">
+      <summary><h2>Add a book</h2></summary>
       <form class="grid" id="bookForm">
         <label class="wide">Goodreads link (optional, fills in the title)<input id="bGr" placeholder="https://www.goodreads.com/book/show/…"></label>
-        <label>Title<input id="bTitle" required maxlength="200"></label>
+        <label>Title<input id="bTitle" required maxlength="200" autocomplete="off" placeholder="Start typing to look it up"></label>
+        <div class="sugg wide" id="bSugg" hidden></div>
         <label>Author<input id="bAuthor" maxlength="120"></label>
         <label>Pages<input id="bPages" type="number" min="1" inputmode="numeric"></label>
         <label>Planned for (optional)<input id="bWhen" maxlength="60" placeholder="e.g. June. Leave empty to nominate"></label>
         <button class="primary" type="submit">Add book</button>
       </form>
-    </div>
+    </details>
   </section>
 
   <section class="view" id="v-meetings" hidden>
@@ -242,20 +317,21 @@ textarea{resize:vertical}
       <div id="pollList" class="poll-list"></div>
     </div>
     <div class="block"><h2>Meetings</h2><div id="meetList"></div></div>
-    <div class="block">
-      <h2>Schedule a meeting</h2>
+    <details class="block adder">
+      <summary><h2>Schedule a meeting</h2></summary>
       <form class="grid" id="meetForm">
         <label>Date<input id="mDate" type="date" required></label>
         <label>Time<input id="mTime" type="time"></label>
-        <label>Place<input id="mPlace" maxlength="120" placeholder="Whose house, which café"></label>
-        <label>Host<input id="mHost" maxlength="60"></label>
+        <label>Place<input id="mPlace" maxlength="120" placeholder="Address, so it links to a map"></label>
+        <label>Host<select id="mHostId"></select></label>
         <label>Book<select id="mBook"></select></label>
         <label class="wide">Notes<input id="mNotes" maxlength="300" placeholder="Read through chapter 12. Bring a snack."></label>
+        <p class="small muted wide" id="hostHint"></p>
         <button class="primary" type="submit">Add meeting</button>
       </form>
-    </div>
-      <div class="block">
-      <h2>Propose dates</h2>
+    </details>
+    <details class="block adder">
+      <summary><h2>Propose dates</h2></summary>
       <p class="small muted" style="max-width:65ch">Offer a few options and everyone marks which work for them. When it's clear, pick the winner and it becomes a meeting, with everyone's answers carried over as RSVPs.</p>
       <form class="grid" id="pollForm">
         <label>What for<input id="pTitle" maxlength="80" placeholder="April meeting"></label>
@@ -264,17 +340,29 @@ textarea{resize:vertical}
         <div class="wide" id="pOpts"></div>
         <div class="row wide"><button type="button" data-act="poll-add-opt">Add another date</button><button class="primary" type="submit">Propose these dates</button></div>
       </form>
-    </div>
+    </details>
   </section>
 
   <section class="view" id="v-shelf" hidden>
     <div class="block">
-      <div class="head"><h2>Finished shelf</h2><span class="label" id="shelfStats"></span></div>
+      <div class="head"><h2>The Stacks</h2><span class="label" id="shelfStats"></span></div>
+      <div id="shelfGrid" class="shelfgrid"></div>
       <div id="shelfList"></div>
     </div>
   </section>
 
+  <section class="view" id="v-stats" hidden>
+    <div id="statsBox"></div>
+  </section>
+
   <section class="view" id="v-members" hidden>
+    <div class="block" id="installBlock">
+      <h2>Put it on your phone</h2>
+      <p class="small muted" style="max-width:65ch">Add the club to your home screen and it opens like an app, with its own icon and no browser bars.</p>
+      <ol class="steps" id="installIos"><li><b>iPhone:</b> open this page in Safari, tap the Share button, then <b>Add to Home Screen</b>.</li></ol>
+      <ol class="steps" id="installAndroid"><li><b>Android:</b> open this page in Chrome, tap the ⋮ menu, then <b>Add to Home screen</b> (or <b>Install app</b>).</li></ol>
+      <p class="small muted" style="max-width:65ch">The first time you open it from the home screen you sign in once more, because phones keep the home-screen app separate from the browser.</p>
+    </div>
     <div class="block">
       <div class="head"><h2>Members</h2><span class="label" id="memCount"></span></div>
       <div id="memList"></div>
@@ -287,6 +375,7 @@ textarea{resize:vertical}
     </div>
     <div class="block">
       <h2>Club settings</h2>
+      <div class="row"><button data-act="edit-club">Rename the club</button><button data-act="edit-me">Change your display name</button></div>
       <label class="check"><input type="checkbox" id="setAnon"> Anonymous voting on nominations</label>
       <p class="small muted" style="max-width:65ch">Vote counts still show, but not who voted. You still see your own vote. The names are only hidden on the page, not truly secret: someone poking at the site's data in their browser could still find them.</p>
     </div>
@@ -322,6 +411,10 @@ textarea{resize:vertical}
     </div>
   </section>
 </main>
+<footer class="colophon wrap">
+  <div class="staff" aria-hidden="true"></div>
+  <p>Set in Caslon, in homage to the University of Virginia Library: the Rotunda, Jefferson's first library; the reading rooms of Shannon Library; and the Music Library in Old Cabell Hall.</p>
+</footer>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 <script type="module" src="app.js"></script>
