@@ -48,7 +48,7 @@ onAuthStateChanged(auth, async u => {
   let ok = false;
   try { ok = !!email && (await getDoc(doc(db, 'allowed', email))).exists(); } catch (e) { ok = false; }
   if (!ok) { gate(`${email || 'This account'} isn't on the club's member list. Ask the organizer to add it, or sign in with a different Google account.`, {out: true}); return; }
-  S.uid = u.uid; S.joinName = (u.displayName || email.split('@')[0]).split(' ')[0];
+  S.uid = u.uid; S.joinEmail = email; S.joinName = (u.displayName || email.split('@')[0]).split(' ')[0];
   $('#gate').hidden = true; $('#app').hidden = false;
   render();
   S.unsub = onSnapshot(clubRef, snap => { S.d = normalize(snap.data()); note(''); render(); ensureMe(); },
@@ -56,9 +56,10 @@ onAuthStateChanged(auth, async u => {
 });
 
 function ensureMe() {
-  if (!S.uid || S.d.members[S.uid] || S.joining) return;
-  S.joining = true; const uid = S.uid, name = S.joinName, at = Date.now();
-  mutate(d => { if (!d.members[uid]) d.members[uid] = {name, joined: at}; }).finally(() => S.joining = false);
+  // Members keep their address on the club record so the reminder script knows who hasn't answered.
+  if (!S.uid || S.d.members[S.uid]?.email === S.joinEmail || S.joining) return;
+  S.joining = true; const uid = S.uid, name = S.joinName, email = S.joinEmail, at = Date.now();
+  mutate(d => { const m = d.members[uid]; d.members[uid] = {name: m?.name || name, joined: m?.joined || at, email}; }).finally(() => S.joining = false);
 }
 
 /* Every change runs as a transaction on the one club document, so two people voting at once both count. */

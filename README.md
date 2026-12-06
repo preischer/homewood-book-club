@@ -36,6 +36,24 @@ The club starts with the reading schedule in `seed.js`. It is written once, the 
 ### 5. Invite people
 Send the link. Each member clicks **Sign in with Google** and picks the account you added. Anyone else sees "isn't on the club's member list" and no club data.
 
+## Email reminders from your Gmail (optional, free)
+
+`reminders/Code.gs` is a Google Apps Script that runs once a day in your own Google account. It:
+- puts each upcoming meeting on your Google Calendar and invites every member, so it lands on their calendars with their usual alerts;
+- emails everyone a week before and the day before each meeting, with who's going, who's a maybe and who hasn't answered;
+- nudges anyone who hasn't marked dates on an open date poll, at most every few days.
+
+Everything is sent from your Gmail. Members get the reminder emails as BCC, so they don't see each other's addresses.
+
+1. Go to https://script.google.com while signed in to the Google account that owns the Firebase project, and click **New project**. Name it `Book club reminders`.
+2. Replace the contents of `Code.gs` with `reminders/Code.gs` from this repo. At the top, set `PROJECT_ID` to your Firebase project ID (the same one in `config.js`).
+3. Click the gear icon (**Project Settings**), tick **Show "appsscript.json" manifest file in editor**, and set **Time zone** to yours.
+4. Back in the editor, open `appsscript.json` and replace it with `reminders/appsscript.json` from this repo. Then change its `timeZone` to match step 3, for example `America/New_York` or `America/Los_Angeles`.
+5. Pick **preview** in the function menu and click **Run**. Google asks you to allow access to your email, calendar and Firebase data; you may see "Google hasn't verified this app", which is expected for your own script (click **Advanced → Go to Book club reminders**). The log shows what it *would* send today, without sending anything.
+6. When the preview looks right, pick **setUp** and click **Run**. That schedules the daily run at about 9 a.m. and does the first run.
+
+Change `REMIND_DAYS_BEFORE`, `CALENDAR_INVITES` or the nudge timing at the top of the script any time. Members' addresses come from the `allowed` list, so adding someone there also adds them to reminders.
+
 ## Good to know
 - The repository can be public; it holds no member data or addresses. If you'd rather keep it private, GitHub Pages on a private repo needs a paid GitHub plan.
 - Changes save immediately and show up live for everyone who has the page open.
