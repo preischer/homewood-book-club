@@ -31,9 +31,58 @@ const normalize = raw => { const d = scrub(raw || {}); return ({name: d?.name ||
   settings: {anonVotes: !!d?.settings?.anonVotes, rotation: d?.settings?.rotation || [], skip: d?.settings?.skip || [], turn: d?.settings?.turn || ''}}); };
 const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false, open: new Set(), showAll: false, sugg: {b: [], be: []}, pick: {}, tried: new Set(), stale: {}, statYear: ''};
 
+/* Page backdrops: library photos behind each room, rotated daily. All free to reuse; credits in the colophon. */
+const PHOTOS = {
+  'shannon': ['Shannon Library, UVA', 'Packer1028', 'CC0', 'Shannon_Library,_UVA.jpg'],
+  'alderman': ['Alderman Library, UVA', 'Vtn5n', 'Public domain', 'Alderman_Library.JPG'],
+  'bowdoin-hl': ['Hawthorne-Longfellow Library, Bowdoin', 'Daderot', 'Public domain', 'Hawthorne-Longfellow_Library_-_Bowdoin_College_-_IMG_7781.JPG'],
+  'lamps': ['Books and reading lamps', 'chuttersnap', 'CC0', 'Books_in_stack_with_lamps_(Unsplash).jpg'],
+  'stacks': ['A bookshop in towers', 'Eli Francis', 'CC0', 'Old_books_(Unsplash).jpg'],
+  'bookplate': ['Bowdoin College Library bookplate', 'Bowdoin College Library', 'Public domain', 'Bowdoin_College_Library_-_DPLA_-_20438d4969641532b93bebf52f151925.jpg'],
+  'cabell': ['Old Cabell Hall, home of the UVA Music Library', 'Packer1028', 'CC0', 'Old_Cabell_Hall_interior.jpg'],
+  'cabell-fog': ['Old Cabell Hall in the fog', 'JuxtaposedJacob', 'CC0', 'Foggy_Old_Cabell_Hall.png'],
+  'chopin': ['Chopin, Polonaise Op. 53, in his hand', 'Frédéric Chopin', 'Public domain', 'Chopin_polonaise_Op._53.jpg'],
+  'harper': ['Harper Memorial Library reading room, UChicago', 'Thomas W. Goodspeed', 'Public domain', 'University_of_Chicago_-_THE_READING_ROOM_HARPER_MEMORIAL_LIBRARY.jpg'],
+  'woodwork': ['Library woodwork', 'shankar s.', 'CC BY 2.0', 'Love_that_wood_work_inside_the_library!_(20563469858).jpg'],
+  'old-books': ['Old books', 'Ch. Maderthoner', 'CC0', 'Old_Books_02.JPG'],
+  'jefferson-plan': ["Jefferson's plan of the Rotunda dome room", 'Thomas Jefferson', 'Public domain', 'University_of_Virginia_Rotunda_plan_dome_room_retouched.png'],
+  'uva-1856': ['The University of Virginia, 1856', 'Casimir Bohn', 'Public domain', 'University_of_Virginia_1856_(Bohn)_color.jpg'],
+  'bowdoin-1845': ['Bowdoin College, 1845', 'Fitz Henry Lane', 'Public domain', 'Bowdoin_College_1845.jpeg'],
+  'alderman-postcard': ['Alderman Library postcard', 'Boston Public Library', 'CC BY 2.0', 'Alderman_Library,_University_of_Virginia,_Charlottesville,_Va._(8598916930).jpg'],
+  'dome-room': ['The Rotunda Dome Room, UVA', 'Phil Roeder', 'CC BY 2.0', 'RotundaDomeRoom.jpg'],
+  'dome-room-2': ['The Dome Room, looking up', 'Alex Proimos', 'CC BY 2.0', 'The_Dome_Room_-_The_Rotunda_-_University_of_Virginia_(5868240156).jpg'],
+  'bowdoin-1910': ['Bowdoin College, about 1910', 'Detroit Publishing Co.', 'Public domain', 'Bowdoin_College_c1910_LOC_6a05723u.jpg'],
+  'mansueto': ['Inside the Mansueto Library, UChicago', 'Ragettho', 'CC0', 'Mansueto_outage_-_interior.jpg'],
+  'mansueto-dome': ['The Mansueto Library dome, UChicago', 'Bohao Zhao', 'CC BY 3.0', 'The_Joe^Rika_Mansueto_Library_-_panoramio.jpg'],
+};
+const BACKDROPS = {
+  gate: ['shannon', 'harper', 'bowdoin-hl', 'dome-room'],
+  now: ['shannon', 'lamps', 'bowdoin-hl', 'alderman'],
+  next: ['stacks', 'bookplate', 'old-books'],
+  meetings: ['cabell', 'chopin', 'cabell-fog'],
+  shelf: ['harper', 'woodwork', 'old-books'],
+  stats: ['jefferson-plan', 'uva-1856', 'bowdoin-1845', 'alderman-postcard'],
+  members: ['dome-room', 'dome-room-2', 'bowdoin-1910'],
+  goodreads: ['mansueto', 'mansueto-dome'],
+};
+function setBackdrop(room) {
+  const list = BACKDROPS[room] || BACKDROPS.now;
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+  const key = list[day % list.length], [title, by] = PHOTOS[key];
+  const el = $('#backdrop');
+  if (el.dataset.key !== key) { el.dataset.key = key; el.style.backgroundImage = `url("bg/${key}.jpg")`; }
+  const c = $('#bgCredit'); if (c) c.textContent = `Pictured: ${title} (${by}).`;
+  const v = $('#vistaCap'); if (v) v.textContent = `↖ ${title}`;
+}
+function photoCredits() {
+  const ul = $('#photoCredits'); if (!ul || ul.childElementCount) return;
+  ul.innerHTML = Object.values(PHOTOS).map(([t, by, lic, file]) =>
+    `<li><a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}" target="_blank" rel="noopener">${esc(t)}</a>, ${esc(by)}, ${esc(lic)}</li>`).join('');
+}
+
 /* ---------- gate ---------- */
 function gate(msg, {signIn = false, out = false} = {}) {
-  $('#gate').hidden = false; $('#app').hidden = true;
+  $('#gate').hidden = false; $('#app').hidden = true; setBackdrop('gate');
   $('#gateMsg').textContent = msg;
   $('#gateSignIn').hidden = !signIn; $('#gateOut').hidden = !out;
 }
@@ -235,6 +284,7 @@ function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'now';
   for (const n of VIEWS) $('#v-' + n).hidden = n !== v;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
+  setBackdrop(v); photoCredits();
 }
 
 function renderNow() {

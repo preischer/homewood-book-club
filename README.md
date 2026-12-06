@@ -80,3 +80,7 @@ Change `REMIND_DAYS_BEFORE`, `CALENDAR_INVITES` or the nudge timing at the top o
 - Goodreads has no public API anymore, so there's no live sync. Books come in through your Goodreads library export (CSV) or a pasted Goodreads link, and go back out as a file each member imports on Goodreads.
 - If you change `firestore.rules` later (it was updated for date polls and club settings), paste the new version into Firestore → Rules and publish again.
 - Free-plan limits (50,000 reads and 20,000 writes a day) are far beyond what a book club uses.
+
+## Photos
+
+Each room has library photos behind it, rotated daily: UVA (Shannon, Alderman, the Rotunda, Old Cabell Hall and its Music Library), Bowdoin's Hawthorne-Longfellow Library and UChicago's Harper and Mansueto libraries, plus a few stock shots. They live in `bg/` as small JPEGs. All come from Wikimedia Commons and are public domain, CC0, CC BY 2.0 or CC BY 3.0. The site's footer lists each one with its author, license and a link to its Commons page. To add one, drop a JPEG of about 1280px into `bg/` and add it to `PHOTOS` and `BACKDROPS` in `app.js`.

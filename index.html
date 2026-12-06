@@ -32,7 +32,7 @@
 
 *{box-sizing:border-box}
 html{padding-bottom:env(safe-area-inset-bottom,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+body{margin:0;background:transparent;isolation:isolate;color:var(--fg);font:400 16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
 [hidden]{display:none!important}
 .wrap{max-width:820px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--serif);text-wrap:balance;margin:0;line-height:1.2;font-weight:700;letter-spacing:0}
@@ -236,9 +236,21 @@ nav a.on{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000
 .current .cover:hover{transform:rotate(1deg) scale(1.03)}
 .spark{position:fixed;z-index:50;pointer-events:none;color:#E0B341;font-size:1rem;text-shadow:0 0 6px rgba(224,179,65,.6)}
 @media (prefers-reduced-motion:reduce){.shelfgrid button .cover,.current .cover{transition:none}}
+.backdrop{position:fixed;inset:0;z-index:-1;background:var(--bg) center/cover no-repeat;filter:sepia(.25) saturate(.8)}
+.backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 18%,transparent) 0,color-mix(in srgb,var(--bg) 22%,transparent) 220px,color-mix(in srgb,var(--bg) 78%,transparent) 400px,color-mix(in srgb,var(--bg) 86%,transparent))}
+.vista{height:110px;display:flex;align-items:flex-end;justify-content:flex-end;pointer-events:none}
+.vcap{background:color-mix(in srgb,var(--surface) 88%,transparent);padding:2px 10px 0;border-radius:3px 3px 0 0;transform:rotate(-1.5deg) translateY(10px);box-shadow:var(--shadow);font-size:1.05rem;color:var(--fg)}
+.vcap:empty,.vcap:has(#vistaCap:empty){display:none}
+@media (min-width:700px){.vista{height:170px}}
+body:has(#app[hidden]) .vista{display:none}
+html{background:var(--bg)}
+.photo-credits{font:400 .78rem/1.5 var(--body);font-style:normal;margin:0;padding-left:1.1em;columns:2 16rem;column-gap:24px}
+.photo-credits a{color:inherit}
+details.credits summary{cursor:pointer;font-style:normal;font-size:.85rem}
 </style>
 </head>
 <body>
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
 
 <div class="gate wrap" id="gate">
   <div class="card">
@@ -271,6 +283,7 @@ nav a.on{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000
     <a href="#now">Reading Room</a><a href="#next">Up next</a><a href="#meetings">Meetings</a><a href="#shelf">The Stacks</a><a href="#stats">Archives</a><a href="#members">Members</a><a href="#goodreads">Goodreads</a>
   </nav>
 </div></header>
+<div class="vista wrap" aria-hidden="true"><span class="vcap"><span class="hand" id="vistaCap"></span></span></div>
 
 <main class="wrap">
   <div class="notice" id="notice" hidden></div>
@@ -452,6 +465,10 @@ nav a.on{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000
   <div class="staff" aria-hidden="true"></div>
   <p class="hand big">Please return all books by the date due. Shhh.</p>
   <p>Set in Caslon, in homage to the University of Virginia Library: the Rotunda, Jefferson's first library; the reading rooms of Shannon Library; and the Music Library in Old Cabell Hall.</p>
+  <p id="bgCredit"></p>
+  <details class="credits"><summary>Photo credits: UVA, Bowdoin and UChicago libraries, and friends</summary>
+    <ul class="photo-credits" id="photoCredits"></ul>
+  </details>
 </footer>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
