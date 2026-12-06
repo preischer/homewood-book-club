@@ -36,6 +36,15 @@ The club starts with the reading schedule in `seed.js`. It is written once, the 
 ### 5. Invite people
 Send the link. Each member clicks **Sign in with Google** and picks the account you added. Anyone else sees "isn't on the club's member list" and no club data.
 
+## Security
+- **Who can see anything:** only Google accounts listed in Firestore's `allowed` collection. The check runs in Firestore's rules on Google's servers, so the public page code can't get around it. Anyone else who signs in sees "isn't on the club's member list" and no club data.
+- **What's public:** this repository and the Firebase web settings in `config.js`. Neither contains member addresses or secrets. Member addresses live only in Firebase.
+- **The Firebase key** is restricted to `preischer.github.io` and the project's own sign-in page, and to the sign-in and database services, so nobody can use it from elsewhere or for anything else.
+- **Rules:** members can read and edit the club record, nobody can delete it from the website, and its shape is checked on every save. The member list can only be changed in the Firebase console.
+- **Page hardening:** a Content-Security-Policy only lets the page load code from itself and Google's Firebase servers, and club data is cleaned when it loads, so a bad value saved by someone can't run code in other members' browsers.
+- **Your Google account owns all of this.** Keep 2-Step Verification on for it.
+- If you ever give an AI tool or another computer access to the Firebase CLI, run `firebase logout` there afterwards, or remove "Firebase CLI" at https://myaccount.google.com/permissions.
+
 ## Email reminders from your Gmail (optional, free)
 
 `reminders/Code.gs` is a Google Apps Script that runs once a day in your own Google account. It:

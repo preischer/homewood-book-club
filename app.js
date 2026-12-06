@@ -8,8 +8,27 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VIEWS = ['now','next','meetings','shelf','members','goodreads'];
 const blank = () => ({name: '', members: {}, books: [], meetings: [], polls: [], settings: {anonVotes: false, rotation: [], skip: [], turn: ''}});
-const normalize = d => ({name: d?.name || '', members: d?.members || {}, books: Array.isArray(d?.books) ? d.books : [], meetings: Array.isArray(d?.meetings) ? d.meetings : [], polls: Array.isArray(d?.polls) ? d.polls : [],
-  settings: {anonVotes: !!d?.settings?.anonVotes, rotation: d?.settings?.rotation || [], skip: d?.settings?.skip || [], turn: d?.settings?.turn || ''}});
+// Club data is written by members' browsers, so clean it on the way in: IDs may only hold safe characters
+// (they go into HTML attributes) and numbers must be numbers. Together with the page's Content-Security-Policy,
+// this stops a bad value in the database from running code in anyone's browser.
+const safeId = v => String(v ?? '').replace(/[^\w-]/g, '_').slice(0, 128);
+const num = v => (Number.isFinite(+v) ? +v : 0);
+function scrub(x, key) {
+  if (Array.isArray(x)) return x.map(v => scrub(v, key));
+  if (x && typeof x === 'object') {
+    const o = {};
+    for (const [k, v] of Object.entries(x)) {
+      const sk = (key === 'members' || key === 'votes' || key === 'progress' || key === 'ratings' || key === 'rsvp') ? safeId(k) : k;
+      o[sk] = (key === 'progress' || key === 'ratings') ? num(v) : scrub(v, k);
+    }
+    return o;
+  }
+  if (['id', 'by', 'who', 'turn', 'book', 'bookId'].includes(key) || key === 'rotation' || key === 'skip') return typeof x === 'string' ? safeId(x) : x;
+  if (['page', 'pages', 'at', 'addedAt', 'finishedAt', 'startedAt'].includes(key)) return num(x);
+  return x;
+}
+const normalize = raw => { const d = scrub(raw || {}); return ({name: d?.name || '', members: d?.members || {}, books: Array.isArray(d?.books) ? d.books : [], meetings: Array.isArray(d?.meetings) ? d.meetings : [], polls: Array.isArray(d?.polls) ? d.polls : [],
+  settings: {anonVotes: !!d?.settings?.anonVotes, rotation: d?.settings?.rotation || [], skip: d?.settings?.skip || [], turn: d?.settings?.turn || ''}}); };
 const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false, open: new Set(), showAll: false};
 
 /* ---------- gate ---------- */

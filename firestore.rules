@@ -26,7 +26,20 @@ service cloud.firestore {
     // The club record: members read and write it, everyone else gets nothing.
     match /club/main {
       allow read: if isMember();
-      allow write: if isMember() && request.resource.data.keys().hasOnly(['name', 'members', 'books', 'meetings', 'polls', 'settings']);
+      // Members can create and edit the club record, but nobody can delete it from the website,
+      // and it must keep its expected shape.
+      allow create, update: if isMember() && validClub(request.resource.data);
+      allow delete: if false;
+    }
+
+    function validClub(d) {
+      return d.keys().hasOnly(['name', 'members', 'books', 'meetings', 'polls', 'settings'])
+        && (!('name' in d) || d.name is string)
+        && (!('members' in d) || d.members is map)
+        && (!('books' in d) || d.books is list)
+        && (!('meetings' in d) || d.meetings is list)
+        && (!('polls' in d) || d.polls is list)
+        && (!('settings' in d) || d.settings is map);
     }
 
     match /{document=**} {
