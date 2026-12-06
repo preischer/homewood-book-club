@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Book Club">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Look: Shannon Library's reading rooms. Green-shaded reading lamps, oak tables, brass, parchment. */
 :root{
@@ -199,13 +199,50 @@ table.stats th:first-child{text-align:left}
 .review p{margin:6px 0;max-width:65ch}
 .review select{width:auto}
 .covers{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* ---------- whimsy: pencil marginalia, a checkout card, books that lean ---------- */
+.hand{font:500 1.15rem/1.1 "Caveat","Comic Sans MS",cursive;color:var(--accent);letter-spacing:.01em}
+.hand.big{font-size:1.4rem}
+.prog .hand{font-size:1.1rem}
+.prog span.hand:last-child{color:var(--muted);font:500 1.15rem/1.1 "Caveat",cursive}
+.prog{grid-template-columns:minmax(70px,130px) 1fr 7.5em}
+/* hand-drawn squiggle under the active tab */
+nav a{border-bottom:0!important;padding-bottom:12px}
+nav a.on{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 8'%3E%3Cpath d='M1 5 Q 6 1 11 5 T 21 5 T 31 5 T 41 5 T 51 5 T 59 4' fill='none' stroke='%23C9A35A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center bottom 3px/calc(100% - 16px) 8px no-repeat}
+#clubName{cursor:pointer;user-select:none}
+/* fleurons on section headings */
+.block>h2::before,.block>.head>h2::before,details.adder>summary h2::before{content:"❦";color:var(--rule);font-size:.8em;margin-right:.4em;display:inline-block;transform:translateY(-.05em)}
+/* the next meeting as a library date-due card: lined paper, an inky crooked stamp, names in pencil */
+.slip{border:0;border-radius:3px;background:var(--raised) repeating-linear-gradient(to bottom,transparent 0 27px,color-mix(in srgb,var(--accent) 16%,transparent) 27px 28px);padding:12px 16px 16px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 14px rgba(40,35,20,.08);transform:rotate(.6deg);position:relative}
+.slip::before{content:"";position:absolute;top:0;bottom:0;left:30px;width:1px;background:color-mix(in srgb,var(--stamp) 45%,transparent)}
+.slip>*{padding-left:24px}
+.sliphead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-left:24px}
+.slip .signed{font-size:1.25rem;color:var(--fg)}
+.stampdate{transform:rotate(-4deg);border-width:2.5px;-webkit-mask:radial-gradient(circle at 30% 40%,#000 60%,rgba(0,0,0,.75) 61%) ;mask:radial-gradient(circle at 30% 40%,#000 60%,rgba(0,0,0,.75) 61%);margin-left:24px;padding-left:10px!important}
+.admit{align-self:flex-start;font:600 .8rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--stamp);border:2px solid var(--stamp);border-radius:4px;padding:6px 10px;transform:rotate(-3deg)}
+/* highlighter on the big numbers */
+.review b,.item .small b{background:linear-gradient(104deg,transparent .3em,color-mix(in srgb,#E8C547 55%,transparent) .4em,color-mix(in srgb,#E8C547 40%,transparent) 92%,transparent 98%);padding:0 .25em;margin:0 -.1em;border-radius:.2em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* The Stacks: books lean a little on oak planks, and lift when you touch them */
+.shelfgrid{gap:0 10px;padding-top:8px}
+.shelfgrid button{padding:6px 4px 30px!important;position:relative}
+.shelfgrid button::after{content:"";position:absolute;left:-6px;right:-6px;bottom:22px;height:9px;background:linear-gradient(#A8793F,#7C5428);box-shadow:0 3px 4px rgba(60,40,10,.25)}
+.shelfgrid button .r{position:absolute;bottom:0;left:4px}
+.shelfgrid button .cover{transform-origin:bottom center;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.shelfgrid button:nth-child(3n+1) .cover{transform:rotate(-1.5deg)}
+.shelfgrid button:nth-child(4n+2) .cover{transform:rotate(1.2deg)}
+.shelfgrid button:nth-child(5n+3) .cover{transform:rotate(-.6deg)}
+.shelfgrid button:hover .cover,.shelfgrid button:focus-visible .cover{transform:translateY(-8px) rotate(-3deg)}
+.current .cover{transform:rotate(-2deg);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.current .cover:hover{transform:rotate(1deg) scale(1.03)}
+.spark{position:fixed;z-index:50;pointer-events:none;color:#E0B341;font-size:1rem;text-shadow:0 0 6px rgba(224,179,65,.6)}
+@media (prefers-reduced-motion:reduce){.shelfgrid button .cover,.current .cover{transition:none}}
 </style>
 </head>
 <body>
 
 <div class="gate wrap" id="gate">
   <div class="card">
-    <span class="label">Members only</span>
+    <span class="admit">Shhh! Members only</span>
     <h1 id="gateTitle">Homewood Book Club</h1>
     <p class="muted" id="gateMsg">Loading…</p>
     <div class="row" id="gateSignIn" hidden>
@@ -216,14 +253,14 @@ table.stats th:first-child{text-align:left}
     </div>
     <div class="row" id="gateOut" hidden><button type="button" data-act="sign-out">Sign out and try another account</button></div>
     <div class="rule"></div>
-    <p class="small muted">Only club members can open this page. Use the Google account the organizer added.</p>
+    <p class="small muted">Only club members can open this page. Use the Google account the organizer added. <span class="hand">No library card, no entry.</span></p>
   </div>
 </div>
 
 <div id="app" hidden>
 <header class="top"><div class="wrap">
   <div class="brand">
-    <h1 id="clubName">Our Book Club</h1>
+    <h1 id="clubName" data-act="shh" title="Shhh">Our Book Club</h1>
   </div>
   <form class="row" id="editRow" hidden>
     <input id="editInput" maxlength="60" style="max-width:280px" aria-label="New name">
@@ -413,6 +450,7 @@ table.stats th:first-child{text-align:left}
 </main>
 <footer class="colophon wrap">
   <div class="staff" aria-hidden="true"></div>
+  <p class="hand big">Please return all books by the date due. Shhh.</p>
   <p>Set in Caslon, in homage to the University of Virginia Library: the Rotunda, Jefferson's first library; the reading rooms of Shannon Library; and the Music Library in Old Cabell Hall.</p>
 </footer>
 </div>

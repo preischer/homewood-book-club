@@ -62,7 +62,7 @@ $('#signInBtn').addEventListener('click', async () => {
 onAuthStateChanged(auth, async u => {
   if (S.unsub) { S.unsub(); S.unsub = null; }
   if (!u) { S.uid = null; gate('Sign in with the Google account the organizer added to the club.', {signIn: true}); return; }
-  gate('Checking the member list…');
+  gate('Checking your library card…');
   const email = String(u.email || '').toLowerCase();
   let ok = false;
   try { ok = !!email && (await getDoc(doc(db, 'allowed', email))).exists(); } catch (e) { ok = false; }
@@ -165,6 +165,19 @@ function inviteText(m) {
   return [(S.d.name || 'Book club') + ' meets ' + fmtDate(m.date) + (m.time ? ' at ' + fmtTime(m.time) : '') + (m.place ? ', ' + m.place : '') + '.',
     bk ? "We're discussing " + bk.title + (bk.author ? ' by ' + bk.author : '') + '.' : '', m.notes || '', 'RSVP on the club page: ' + location.origin + location.pathname + '#meetings'].filter(Boolean).join('\n');
 }
+function sparkle(el) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect();
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('span'); s.className = 'spark'; s.textContent = '✦';
+    s.style.left = r.left + r.width / 2 + 'px'; s.style.top = r.top + r.height / 2 + 'px';
+    const ang = i / 10 * Math.PI * 2, dist = 28 + Math.random() * 22;
+    s.animate([{transform: 'translate(-50%,-50%) scale(.4)', opacity: 1}, {transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(1) rotate(90deg)`, opacity: 0}], {duration: 700, easing: 'cubic-bezier(.2,.7,.3,1)'}).onfinish = () => s.remove();
+    document.body.append(s);
+  }
+}
+const SHH = ['Shhh!', 'Shhhhh. This is a library.', 'Please keep your voice down.', 'Overdue fines are payable in snacks.', 'Silence is golden. Discussion is better.'];
+let shh = 0;
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4000); }
 function note(msg) { const n = $('#notice'); n.textContent = msg; n.hidden = !msg; }
@@ -227,13 +240,15 @@ function route() {
 function renderNow() {
   const b = current(), m = nextMeeting();
   $('#progBlock').hidden = $('#qBlock').hidden = !b;
-  const slip = m ? `<div class="slip"><span class="label">Next meeting</span><span class="stampdate">${esc(stamp(m.date))}</span>
+  const going = m ? on(m.rsvp).filter(([, v]) => v === 'yes').map(([id]) => nameOf(id)) : [];
+  const slip = m ? `<div class="slip"><div class="sliphead"><span class="label">Date due</span><span class="hand">${daysTo(m.date) === 0 ? 'tonight!' : daysTo(m.date) === 1 ? 'tomorrow!' : daysTo(m.date) + ' days to go'}</span></div>
+      <span class="stampdate">${esc(stamp(m.date))}</span>
       <span>${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>${m.place ? `<span><a href="${esc(mapUrl(m.place))}" target="_blank" rel="noopener">${esc(m.place)}</a></span>` : ''}${hostName(m) ? `<span>Hosted by ${esc(hostName(m))}</span>` : ''}
-      <span>${daysTo(m.date) === 0 ? 'Today' : daysTo(m.date) === 1 ? 'Tomorrow' : daysTo(m.date) + ' days left'}</span>
+      ${going.length ? `<span class="hand signed">${going.map(esc).join(', ')}</span>` : ''}
       <a href="#meetings">RSVP and details</a></div>`
-    : `<div class="slip"><span class="label">Next meeting</span><span>Nothing scheduled.</span><a href="#meetings">Schedule one</a></div>`;
+    : `<div class="slip"><div class="sliphead"><span class="label">Date due</span></div><span class="hand">nothing on the books!</span><a href="#meetings">Schedule one</a></div>`;
   if (!b) {
-    $('#nowBox').innerHTML = `<div class="current"><div class="info"><h2>Nothing on the desk yet</h2>
+    $('#nowBox').innerHTML = `<div class="current"><div class="info"><h2>Nothing on the desk yet</h2><p class="hand">the reading lamp is on, but nobody's home</p>
       <p class="muted">Nominate books under <a href="#next">Up next</a>, vote, then choose Start reading on the winner. You can also pull candidates from your <a href="#goodreads">Goodreads shelves</a>.</p></div>${slip}</div>`;
     return;
   }
@@ -247,11 +262,12 @@ function renderNow() {
   if (document.activeElement !== inp) inp.value = mine ?? '';
   if (b.pages) inp.max = b.pages; else inp.removeAttribute('max');
   const d = m ? Math.max(daysTo(m.date), 1) : 0, left = b.pages - (mine || 0);
-  $('#paceLine').textContent = b.pages && m ? (left > 0 ? `${Math.ceil(left / d)} pages a day gets you there` : 'You finished') : '';
+  const per = Math.ceil(left / d);
+  $('#paceLine').textContent = b.pages && m ? (left > 0 ? (per > 100 ? `a heroic ${per} pages a day gets you there` : `${per} pages a day gets you there`) : 'you finished. show-off.') : '';
   const rows = members().map(x => [x, b.progress?.[x.id] || 0]).sort((a, c) => c[1] - a[1]);
   $('#progList').innerHTML = rows.map(([x, p]) => {
     const pct = b.pages ? Math.min(100, Math.round(p / b.pages * 100)) : 0;
-    return `<div class="prog"><span>${esc(x.name)}${x.id === S.uid ? ' (you)' : ''}</span><div class="bar"><i style="width:${pct}%"></i></div><span>${!b.pages ? 'p. ' + p : pct >= 100 ? 'finished' : pct + '%'}</span></div>`;
+    return `<div class="prog"><span>${esc(x.name)}${x.id === S.uid ? ' <span class="hand">(you)</span>' : ''}</span><div class="bar"><i style="width:${pct}%"></i></div><span class="hand">${!p ? 'spine uncracked' : !b.pages ? 'p. ' + p : pct >= 100 ? 'finished ✦' : 'p. ' + p}</span></div>`;
   }).join('');
   const qs = b.questions || [];
   $('#qList').innerHTML = qs.length ? qs.map(q => `<div class="q"><p>${esc(q.t)} <span class="muted small">— ${esc(nameOf(q.by))}</span></p><button class="link" data-act="del-q" data-q="${esc(q.id)}">Remove</button></div>`).join('')
@@ -287,7 +303,7 @@ function renderNext() {
           <button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
           <button data-act="plan" data-id="${b.id}">Schedule</button>
           <button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`;
-  }).join('') + `</div>` : `<div class="empty">No nominations yet. Add the first one below, or bring in your to-read shelf from <a href="#goodreads">Goodreads</a>.</div>`;
+  }).join('') + `</div>` : `<div class="empty"><span class="hand">The suggestion box is gathering dust.</span> Add the first nomination below, or bring in your to-read shelf from <a href="#goodreads">Goodreads</a>.</div>`;
 }
 
 const hostName = m => m.hostId ? nameOf(m.hostId) : (m.host || '');
@@ -583,6 +599,7 @@ const acts = {
   'all-past'() { S.allPast = true; renderMeetings(); },
   jump(el) { const t = document.getElementById('s-' + el.dataset.id); if (t) { t.scrollIntoView({behavior: 'smooth', block: 'start'}); t.animate?.([{background: 'var(--accent-soft)'}, {background: 'transparent'}], {duration: 1400}); } },
   'sign-out'() { signOut(auth); },
+  shh() { toast(SHH[shh++ % SHH.length]); },
   'edit-club'() { S.edit = 'club'; const i = $('#editInput'); i.value = S.d.name || ''; i.placeholder = 'Club name'; $('#editRow').hidden = false; i.focus(); },
   'edit-me'() { S.edit = 'me'; const i = $('#editInput'); i.value = S.d.members[S.uid]?.name || ''; i.placeholder = 'Name the club sees'; $('#editRow').hidden = false; i.focus(); },
   'edit-cancel'() { $('#editRow').hidden = true; },
@@ -634,8 +651,8 @@ const acts = {
     if (download(name, csv, 'text/csv')) toast(`Downloaded ${count} books. Now import the file on Goodreads.`);
   },
   unstart(el) { const id = el.dataset.id; mutate(d => { const b = find(d, id); if (b) b.status = 'nominated'; }); },
-  finish(el) { const id = el.dataset.id, at = Date.now(); mutate(d => { const b = find(d, id); if (b) { b.status = 'finished'; b.finishedAt = at; } }, 'Moved to the shelf. Add your rating.'); location.hash = '#shelf'; },
-  rate(el) { const id = el.dataset.id, n = +el.dataset.n, u = S.uid; mutate(d => { const b = find(d, id); if (b) b.ratings = {...b.ratings, [u]: b.ratings?.[u] === n ? 0 : n}; }); },
+  finish(el) { const id = el.dataset.id, at = Date.now(); mutate(d => { const b = find(d, id); if (b) { b.status = 'finished'; b.finishedAt = at; } }, 'Into the stacks it goes! Add your rating.'); location.hash = '#shelf'; },
+  rate(el) { const id = el.dataset.id, n = +el.dataset.n, u = S.uid; if (n === 5 && book(id)?.ratings?.[u] !== 5) sparkle(el); mutate(d => { const b = find(d, id); if (b) b.ratings = {...b.ratings, [u]: b.ratings?.[u] === n ? 0 : n}; }); },
   rsvp(el) { const id = el.dataset.id, v = el.dataset.v, u = S.uid; mutate(d => { const m = d.meetings.find(x => x.id === id); if (m) m.rsvp = {...m.rsvp, [u]: m.rsvp?.[u] === v ? '' : v}; }); },
   'del-book'(el) { if (armed(el)) { const id = el.dataset.id; mutate(d => { d.books = d.books.filter(b => b.id !== id); }); } },
   'del-meet'(el) { if (armed(el)) { const id = el.dataset.id; mutate(d => { d.meetings = d.meetings.filter(m => m.id !== id); }); } },
@@ -663,7 +680,7 @@ $('#editRow').addEventListener('submit', e => {
 $('#progForm').addEventListener('submit', e => {
   e.preventDefault(); const b = current(); if (!b) return;
   let n = parseInt($('#progInput').value, 10); if (!(n >= 0)) return; if (b.pages) n = Math.min(n, b.pages);
-  const id = b.id, u = S.uid; mutate(d => { const x = find(d, id); if (x) x.progress = {...x.progress, [u]: n}; }, 'Progress saved.');
+  const id = b.id, u = S.uid; mutate(d => { const x = find(d, id); if (x) x.progress = {...x.progress, [u]: n}; }, 'Bookmark moved to page ' + n + '.');
 });
 $('#qForm').addEventListener('submit', e => {
   e.preventDefault(); const t = $('#qInput').value.trim().slice(0, 400), b = current(); if (!t || !b) return;
@@ -717,9 +734,9 @@ document.addEventListener('change', e => {
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-bring]'), r = e.target.closest('form[data-recap]'); if (!f && !r) return; e.preventDefault();
   if (f) { const i = f.querySelector('input'), t = i.value.trim().slice(0, 80), id = f.dataset.bring, x = {id: nid(), by: S.uid, t}; if (!t) return; i.value = ''; i.blur();
-    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) m.bring = [...(m.bring || []), x]; }, 'Signed up.'); }
+    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) m.bring = [...(m.bring || []), x]; }, 'Noted. Very generous of you.'); }
   if (r) { const t = r.querySelector('textarea').value.trim().slice(0, 3000), id = r.dataset.recap, u = S.uid; S.recap = null; document.activeElement?.blur();
-    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) { m.recap = t; m.recapBy = t ? u : ''; } }, 'Liner notes saved.'); }
+    mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) { m.recap = t; m.recapBy = t ? u : ''; } }, 'Liner notes filed.'); }
 });
 // Phone app: show how to add it to the home screen, unless it's already open from there.
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -736,12 +753,12 @@ $('#bookForm').addEventListener('submit', e => {
   if (S.pick.b?.olCover && S.pick.b.title === title) { b.olCover = S.pick.b.olCover; b.olTried = true; }
   S.pick.b = null; S.sugg.b = []; renderSugg('b');
   e.target.closest('details')?.removeAttribute('open');
-  e.target.reset(); mutate(d => { d.books.push(b); }, when ? 'Added to the schedule.' : 'Nominated.');
+  e.target.reset(); mutate(d => { d.books.push(b); }, when ? 'Added to the schedule.' : 'Nominated. May the best book win.');
 });
 $('#meetForm').addEventListener('submit', e => {
   e.preventDefault();
   const m = {id: nid(), date: $('#mDate').value, time: $('#mTime').value, place: $('#mPlace').value.trim(), host: '', hostId: $('#mHostId').value, bookId: $('#mBook').value, notes: $('#mNotes').value.trim(), rsvp: {}, bring: []};
-  e.target.reset(); S.hostTouched = false; e.target.closest('details')?.removeAttribute('open'); mutate(d => { d.meetings.push(m); }, 'Meeting added.');
+  e.target.reset(); S.hostTouched = false; e.target.closest('details')?.removeAttribute('open'); mutate(d => { d.meetings.push(m); }, 'On the calendar. Spread the word (quietly).');
 });
 $('#csvFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
