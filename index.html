@@ -73,7 +73,7 @@ form.grid .wide{grid-column:1/-1}
 
 /* generated covers: cover art isn't loaded, so each book gets a cloth-bound stand-in */
 .cover{flex:none;width:112px;aspect-ratio:2/3;max-width:100%;border-radius:3px 6px 6px 3px;color:var(--cover-fg);padding:12px 10px 10px 16px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:inset 6px 0 0 rgba(0,0,0,.22)}
-.cover .ct{font:700 .95rem/1.1 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cover .ct{font:700 .95rem/1.1 var(--display);overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .cover .ca{font:400 .62rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;overflow:hidden;max-height:2.4em}
 .cover.sm{width:52px;padding:6px 4px 4px 9px;box-shadow:inset 4px 0 0 rgba(0,0,0,.22)}
 .cover.sm .ct{font-size:.5rem;-webkit-line-clamp:4} .cover.sm .ca{display:none}
@@ -100,7 +100,7 @@ form.grid .wide{grid-column:1/-1}
 .q p{min-width:0;overflow-wrap:anywhere}
 .steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;max-width:65ch}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:calc(100% - 32px);z-index:30}
-@media (max-width:480px){.cover{width:88px}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
+@media (max-width:480px){.cover{width:88px}.cover .ct{font-size:.78rem}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 </style>
 </head>
