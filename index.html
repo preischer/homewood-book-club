@@ -100,6 +100,15 @@ form.grid .wide{grid-column:1/-1}
 .q p{min-width:0;overflow-wrap:anywhere}
 .steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;max-width:65ch}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:calc(100% - 32px);z-index:30}
+.poll-list{display:flex;flex-direction:column;gap:14px}
+.poll{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
+.poll h3{font:700 1.1rem/1.2 var(--display);margin:0}
+.opt{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.otop{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.otop .count{margin-left:auto;font:400 .8rem var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.opt.best .title,.opt.best .label{color:var(--ok)}
+button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
+#pOpts{display:flex;flex-direction:column;gap:8px}
 @media (max-width:480px){.cover{width:88px}.cover .ct{font-size:.78rem}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 </style>
@@ -141,6 +150,15 @@ form.grid .wide{grid-column:1/-1}
 
 <main class="wrap">
   <div class="notice" id="notice" hidden></div>
+  <form class="grid" id="bookEdit" hidden>
+    <span class="label wide" id="beHead">Edit book</span>
+    <label>Title<input id="beTitle" required maxlength="200"></label>
+    <label>Author<input id="beAuthor" maxlength="120"></label>
+    <label>Pages<input id="bePages" type="number" min="1" inputmode="numeric"></label>
+    <label id="beWhenWrap">Planned for<input id="beWhen" maxlength="60"></label>
+    <label class="wide">Goodreads link<input id="beGr" placeholder="https://www.goodreads.com/book/show/…"></label>
+    <div class="row wide"><button class="primary" type="submit">Save book</button><button type="button" data-act="edit-book-cancel">Cancel</button></div>
+  </form>
 
   <section class="view" id="v-now">
     <div id="nowBox"></div>
@@ -187,6 +205,10 @@ form.grid .wide{grid-column:1/-1}
   </section>
 
   <section class="view" id="v-meetings" hidden>
+    <div class="block">
+      <div class="head"><h2>Finding a date</h2><span class="label">Mark every date you could do</span></div>
+      <div id="pollList" class="poll-list"></div>
+    </div>
     <div class="block"><h2>Meetings</h2><div id="meetList"></div></div>
     <div class="block">
       <h2>Schedule a meeting</h2>
@@ -198,6 +220,17 @@ form.grid .wide{grid-column:1/-1}
         <label>Book<select id="mBook"></select></label>
         <label class="wide">Notes<input id="mNotes" maxlength="300" placeholder="Read through chapter 12. Bring a snack."></label>
         <button class="primary" type="submit">Add meeting</button>
+      </form>
+    </div>
+      <div class="block">
+      <h2>Propose dates</h2>
+      <p class="small muted" style="max-width:65ch">Offer a few options and everyone marks which work for them. When it's clear, pick the winner and it becomes a meeting, with everyone's answers carried over as RSVPs.</p>
+      <form class="grid" id="pollForm">
+        <label>What for<input id="pTitle" maxlength="80" placeholder="April meeting"></label>
+        <label>Book<select id="pBook"></select></label>
+        <label>Place<input id="pPlace" maxlength="120" placeholder="If you know it"></label>
+        <div class="wide" id="pOpts"></div>
+        <div class="row wide"><button type="button" data-act="poll-add-opt">Add another date</button><button class="primary" type="submit">Propose these dates</button></div>
       </form>
     </div>
   </section>
@@ -238,6 +271,12 @@ form.grid .wide{grid-column:1/-1}
       </div>
       <p class="small muted" id="impCount"></p>
       <div id="impList"></div>
+    </div>
+      <div class="block">
+      <h2>Send club books to your Goodreads</h2>
+      <p class="muted" style="max-width:65ch">Download a file of the club's books with your own ratings. On Goodreads, open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">My Books → Import and export</a>, choose Import books, and pick the file. The books land on a shelf named after the club: finished ones as read, the current one as currently reading, scheduled ones as to-read.</p>
+      <p class="small muted" style="max-width:65ch">Goodreads matches books by title and author unless the book has a Goodreads link here, so check a few afterwards in case it picked a different edition.</p>
+      <div class="row"><button data-act="gr-export">Download for Goodreads</button></div>
     </div>
   </section>
 </main>
