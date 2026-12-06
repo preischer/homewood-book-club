@@ -1,6 +1,6 @@
 # Homewood Book Club
 
-A private book club site: the current book and everyone's progress, a reading schedule, nominations and voting, date polls that turn into meetings with RSVPs, a rated shelf, and Goodreads import and export.
+A private book club site: the current book and everyone's progress, a reading schedule, nominations and voting (optionally anonymous), a rotation for whose turn it is to pick, date polls that turn into meetings with RSVPs and calendar reminders, spoiler-safe notes and favorite passages, a rated shelf, suggestions from Claude, and Goodreads import and export.
 
 - **Hosting:** GitHub Pages (free, static files only).
 - **Sign-in and data:** Firebase (free Spark plan). Members sign in with Google.
@@ -40,5 +40,5 @@ Send the link. Each member clicks **Sign in with Google** and picks the account 
 - The repository can be public; it holds no member data or addresses. If you'd rather keep it private, GitHub Pages on a private repo needs a paid GitHub plan.
 - Changes save immediately and show up live for everyone who has the page open.
 - Goodreads has no public API anymore, so there's no live sync. Books come in through your Goodreads library export (CSV) or a pasted Goodreads link, and go back out as a file each member imports on Goodreads.
-- If you change `firestore.rules` later (it was updated when date polls were added), paste the new version into Firestore → Rules and publish again.
+- If you change `firestore.rules` later (it was updated for date polls and club settings), paste the new version into Firestore → Rules and publish again.
 - Free-plan limits (50,000 reads and 20,000 writes a day) are far beyond what a book club uses.

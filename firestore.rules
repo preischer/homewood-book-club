@@ -26,7 +26,7 @@ service cloud.firestore {
     // The club record: members read and write it, everyone else gets nothing.
     match /club/main {
       allow read: if isMember();
-      allow write: if isMember() && request.resource.data.keys().hasOnly(['name', 'members', 'books', 'meetings', 'polls']);
+      allow write: if isMember() && request.resource.data.keys().hasOnly(['name', 'members', 'books', 'meetings', 'polls', 'settings']);
     }
 
     match /{document=**} {

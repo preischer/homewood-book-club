@@ -23,6 +23,7 @@ export function seedClub() {
       {id: 'dec', date: '2026-12-06', time: '', place: '', host: '', bookId: 'striptease', notes: '', rsvp: {}},
       {id: 'jan', date: '2027-01-18', time: '', place: '', host: '', bookId: 'james', notes: '', rsvp: {}}
     ],
+    settings: {anonVotes: false, rotation: [], skip: [], turn: ''},
     polls: [
       {id: 'april', title: 'April meeting', bookId: 'dcc', place: '', by: '', at: 0, votes: {}, options: [
         {id: 'a3', date: '2027-04-03', time: ''}, {id: 'a4', date: '2027-04-04', time: ''},

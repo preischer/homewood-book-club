@@ -7,9 +7,10 @@ import { seedClub } from './seed.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const VIEWS = ['now','next','meetings','shelf','members','goodreads'];
-const blank = () => ({name: '', members: {}, books: [], meetings: [], polls: []});
-const normalize = d => ({name: d?.name || '', members: d?.members || {}, books: Array.isArray(d?.books) ? d.books : [], meetings: Array.isArray(d?.meetings) ? d.meetings : [], polls: Array.isArray(d?.polls) ? d.polls : []});
-const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false};
+const blank = () => ({name: '', members: {}, books: [], meetings: [], polls: [], settings: {anonVotes: false, rotation: [], skip: [], turn: ''}});
+const normalize = d => ({name: d?.name || '', members: d?.members || {}, books: Array.isArray(d?.books) ? d.books : [], meetings: Array.isArray(d?.meetings) ? d.meetings : [], polls: Array.isArray(d?.polls) ? d.polls : [],
+  settings: {anonVotes: !!d?.settings?.anonVotes, rotation: d?.settings?.rotation || [], skip: d?.settings?.skip || [], turn: d?.settings?.turn || ''}});
+const S = {d: blank(), uid: null, imp: [], edit: null, unsub: null, joining: false, open: new Set(), showAll: false};
 
 /* ---------- gate ---------- */
 function gate(msg, {signIn = false, out = false} = {}) {
@@ -197,12 +198,13 @@ function renderPlan() {
 }
 function renderNext() {
   const cur = current();
+  $('#nomLabel').textContent = S.d.settings.anonVotes ? 'Votes are anonymous' : 'Vote for as many as you like';
   const noms = S.d.books.filter(b => b.status === 'nominated').sort((a,b) => on(b.votes).length - on(a.votes).length || (a.addedAt||0) - (b.addedAt||0));
   $('#nomList').innerHTML = noms.length ? `<div class="list">` + noms.map(b => {
     const v = on(b.votes).map(([id]) => id), mine = v.includes(S.uid);
     return `<div class="item"><div class="tally"><b>${v.length}</b><span class="label">${v.length === 1 ? 'vote' : 'votes'}</span></div>${cover(b,'sm')}
       <div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}</span>
-        <span class="small muted">${b.by ? 'Nominated by ' + esc(nameOf(b.by)) + '. ' : ''}${v.length ? 'Votes: ' + names(v) + '.' : ''}</span>
+        <span class="small muted">${b.by ? 'Nominated by ' + esc(nameOf(b.by)) + '. ' : ''}${v.length && !S.d.settings.anonVotes ? 'Votes: ' + names(v) + '.' : ''}</span>
         <span class="small">${grLinks(b)} · <button class="link" data-act="edit-book" data-id="${b.id}">Edit</button></span>
         <div class="row"><button class="${mine ? 'on' : ''}" data-act="vote" data-id="${b.id}" aria-pressed="${mine}">${mine ? 'Voted' : 'Vote'}</button>
           <button data-act="start" data-id="${b.id}" ${cur ? 'disabled title="Finish the current book first"' : ''}>Start reading</button>
@@ -226,11 +228,90 @@ function renderMeetings() {
         ${m.notes ? `<span>${esc(m.notes)}</span>` : ''}
         <span class="small muted">${[['yes','Going'],['maybe','Maybe'],['no',"Can't make it"]].filter(([k]) => by(k).length).map(([k,l]) => `${l} (${by(k).length}): ${names(by(k))}`).join(' · ') || 'No replies yet.'}</span>
         ${isPast ? '' : `<div class="row">${btn('yes','Going') + btn('maybe','Maybe') + btn('no',"Can't make it")}</div>
-        <span class="small"><a href="${esc(calUrl(m))}" target="_blank" rel="noopener">Add to Google Calendar</a></span>`}
+        <span class="small"><a href="${esc(calUrl(m))}" target="_blank" rel="noopener">Add to Google Calendar</a> · <button class="link" data-act="ics" data-id="${m.id}">Calendar file with reminders</button></span>`}
         <div class="row">${isPast ? '' : `<button data-act="copy-invite" data-id="${m.id}">Copy invite text</button>`}<button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
   };
   $('#meetList').innerHTML = (up.length ? `<div class="list">${up.map(m => card(m)).join('')}</div>` : `<div class="empty">No meetings scheduled. Add a date below and everyone can RSVP here.</div>`)
     + (past.length ? `<p class="label" style="margin-top:20px">Past meetings</p><div class="list">${past.slice(0,6).map(m => card(m, true)).join('')}</div>` : '');
+}
+
+/* ---------- turn rotation ---------- */
+function rotOrder(d) {
+  const ms = Object.entries(d.members).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0)).map(([id]) => id);
+  const r = d.settings.rotation.filter(id => d.members[id]);
+  return [...r, ...ms.filter(id => !r.includes(id))];
+}
+function turnOf(d) {
+  const act = rotOrder(d).filter(id => !d.settings.skip.includes(id)); if (!act.length) return null;
+  const who = act.includes(d.settings.turn) ? d.settings.turn : act[0], i = act.indexOf(who);
+  return {who, next: act[(i + 1) % act.length], count: act.length};
+}
+function renderTurn() {
+  const t = turnOf(S.d), box = $('#turnBox');
+  box.hidden = !t || t.count < 2;
+  if (t) box.innerHTML = `<span>It's <b>${esc(nameOf(t.who))}</b>'s turn to pick the next book. After that, ${esc(nameOf(t.next))}.</span><button data-act="turn-next">${esc(nameOf(t.who))} picked. Next turn</button>`;
+  $('#turnNow').textContent = t ? 'Now: ' + nameOf(t.who) : '';
+  const o = rotOrder(S.d);
+  $('#rotList').innerHTML = o.map((id, i) => {
+    const off = S.d.settings.skip.includes(id), now = t && t.who === id;
+    return `<div class="rot ${off ? 'off' : ''}"><b>${esc(nameOf(id))}</b><span class="label">${now ? 'Their turn' : off ? 'Sitting out' : ''}</span>
+      <button data-act="rot-move" data-id="${id}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(nameOf(id))} earlier">↑</button><button data-act="rot-move" data-id="${id}" data-dir="1" ${i === o.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(nameOf(id))} later">↓</button>
+      <button class="link" data-act="rot-skip" data-id="${id}">${off ? 'Include' : 'Skip'}</button>${!now && !off ? `<button class="link" data-act="rot-set" data-id="${id}">Make it their turn</button>` : ''}</div>`;
+  }).join('');
+  $('#setAnon').checked = S.d.settings.anonVotes;
+}
+
+/* ---------- notes and passages, hidden past each reader's page ---------- */
+function noteCard(n, b) {
+  const q = n.kind === 'quote';
+  return `<div class="note ${q ? 'quote' : ''}"><div class="nmeta"><span class="label">${n.page ? 'Page ' + n.page : 'No spoilers'}${q ? ' · Quote' : ''}</span><span class="small muted">${esc(nameOf(n.by))}</span>${n.by === S.uid ? `<button class="link" data-act="del-note" data-b="${b.id}" data-n="${esc(n.id)}">Remove</button>` : ''}</div>${q ? `<blockquote>${esc(n.t)}</blockquote>` : `<p>${esc(n.t)}</p>`}</div>`;
+}
+const sortNotes = ns => [...(ns || [])].sort((x, y) => (x.page || 0) - (y.page || 0) || (x.at || 0) - (y.at || 0));
+function renderTalk() {
+  const b = current(); $('#talkBlock').hidden = !b; if (!b) return;
+  if (S.talkFor !== b.id) { S.talkFor = b.id; S.showAll = false; }
+  const mine = b.progress?.[S.uid] || 0, ns = sortNotes(b.notes);
+  const ok = n => S.showAll || n.by === S.uid || !n.page || n.page <= mine;
+  const shown = ns.filter(ok), hidden = ns.filter(n => !ok(n));
+  $('#talkList').innerHTML = (shown.length ? `<div class="notes">${shown.map(n => noteCard(n, b)).join('')}</div>`
+      : ns.length ? '' : `<p class="muted small">Nothing posted yet. Tag a post with its page and it stays hidden from anyone who hasn't logged that far.</p>`)
+    + (hidden.length ? `<p class="small muted">${hidden.length} ${hidden.length === 1 ? 'post is' : 'posts are'} from later in the book, starting at page ${Math.min(...hidden.map(n => n.page))}. Update your page above to unlock them, or <button class="link" data-act="show-all">show them anyway</button>.</p>` : '')
+    + (S.showAll && ns.some(n => n.page > mine && n.by !== S.uid) ? `<p class="small"><button class="link" data-act="hide-later">Hide posts past my page again</button></p>` : '');
+}
+
+/* ---------- files: Goodreads export and calendar reminders ---------- */
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], {type})), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+function icsFor(m) {
+  const bk = book(m.bookId), p = n => String(n).padStart(2, '0'), d = toDate(m.date);
+  const tx = s => String(s || '').replace(/\\/g, '\\\\').replace(/[,;]/g, c => '\\' + c).replace(/\n/g, '\\n');
+  const title = (S.d.name || 'Book club') + (bk ? ': ' + bk.title : '');
+  const local = x => x.getFullYear() + p(x.getMonth() + 1) + p(x.getDate()) + 'T' + p(x.getHours()) + p(x.getMinutes()) + '00';
+  const day = x => x.getFullYear() + p(x.getMonth() + 1) + p(x.getDate());
+  let when;
+  if (m.time) { const [h, mi] = m.time.split(':').map(Number), s = new Date(d); s.setHours(h, mi); when = ['DTSTART:' + local(s), 'DTEND:' + local(new Date(s.getTime() + 2 * 36e5))]; }
+  else { const e = new Date(d); e.setDate(e.getDate() + 1); when = ['DTSTART;VALUE=DATE:' + day(d), 'DTEND;VALUE=DATE:' + day(e)]; }
+  const alarm = (trig, msg) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + tx(msg), 'TRIGGER:' + trig, 'END:VALARM'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Book Club Ledger//EN', 'BEGIN:VEVENT',
+    'UID:' + m.id + '@book-club-ledger', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), ...when,
+    'SUMMARY:' + tx(title), 'LOCATION:' + tx(m.place), 'DESCRIPTION:' + tx([m.notes, 'Club page: ' + location.origin + location.pathname + '#meetings'].filter(Boolean).join('\n')),
+    ...alarm('-P7D', (bk ? 'One week until book club. Time to finish ' + bk.title : 'Book club is in one week') + '.'),
+    ...alarm('-P1D', 'Book club is tomorrow.'),
+    ...(m.time ? alarm('-PT2H', 'Book club in two hours.') : []),
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function ideasPrompt() {
+  const avg = b => { const r = on(b.ratings).map(([, v]) => v); return r.length ? (r.reduce((x, y) => x + y, 0) / r.length).toFixed(1) + '/5' : 'not rated'; };
+  const line = b => '- ' + b.title + (b.author ? ' by ' + b.author : '');
+  const done = S.d.books.filter(b => b.status === 'finished'), cur = current(), plan = S.d.books.filter(b => b.status === 'planned'), noms = S.d.books.filter(b => b.status === 'nominated');
+  return [`I'm in a ${members().length}-person book club. Suggest 8 books we'd enjoy discussing next, with one or two sentences each on why it would make a good discussion.`,
+    '\nBooks we have read, with our average rating:', ...done.map(b => line(b) + ' (' + avg(b) + ')'),
+    cur ? '\nReading now:\n' + line(cur) : '', plan.length ? '\nAlready scheduled:\n' + plan.map(line).join('\n') : '',
+    noms.length ? '\nAlready nominated:\n' + noms.map(line).join('\n') : '',
+    "\nDon't suggest anything listed above. Mix genres, lean toward what we rated highly, and say roughly how long each book is."].filter(x => x !== '').join('\n');
 }
 
 function optRow() { return `<div class="row"><input type="date" class="po-date" aria-label="Date" style="max-width:180px"><input type="time" class="po-time" aria-label="Time (optional)" style="max-width:150px"><button type="button" class="link" data-act="poll-del-opt">Remove</button></div>`; }
@@ -284,6 +365,8 @@ function renderShelf() {
     return `<div class="item">${cover(b,'sm')}<div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}${b.readIn ? ' · read in ' + esc(b.readIn) : b.finishedAt ? ' · finished ' + new Date(b.finishedAt).toLocaleDateString(undefined,{month:'short',year:'numeric'}) : ''}</span>
       <span class="small">${avg ? `Club rating <b>${avg}</b>/5. ${rs.map(([id, v]) => esc(nameOf(id)) + ' ' + v).join(', ')}` : '<span class="muted">Not rated yet</span>'}</span>
       <div class="row"><span class="small muted">Your rating</span><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n => `<button data-act="rate" data-id="${b.id}" data-n="${n}" aria-label="${n} of 5" aria-pressed="${n <= mine}">${n <= mine ? '★' : '☆'}</button>`).join('')}</span></div>
+      ${(b.notes || []).length ? (() => { const ns = sortNotes(b.notes), qn = ns.filter(n => n.kind === 'quote').length, cn = ns.length - qn;
+        return `<details data-d="${b.id}" ${S.open.has(b.id) ? 'open' : ''}><summary class="small">${[qn ? qn + (qn === 1 ? ' passage' : ' passages') : '', cn ? cn + (cn === 1 ? ' note' : ' notes') : ''].filter(Boolean).join(' · ')}</summary><div class="notes" style="margin-top:10px">${ns.map(n => noteCard(n, b)).join('')}</div></details>`; })() : ''}
       <div class="row"><span class="small">${grLinks(b)} · <button class="link" data-act="edit-book" data-id="${b.id}">Edit</button></span><button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`;
   }).join('') + `</div>` : `<div class="empty">Books land here when you mark them finished, with everyone's star ratings. To backfill what the club already read, import them from <a href="#goodreads">Goodreads</a>.</div>`;
 }
@@ -314,7 +397,7 @@ function render() {
   $('#clubName').textContent = S.d.name || 'Our Book Club';
   document.title = (S.d.name || 'Book Club') + ' Ledger';
   $('#meName').textContent = S.d.members[S.uid]?.name || S.joinName || '';
-  route(); renderNow(); renderPlan(); renderNext(); renderPolls(); renderMeetings(); renderShelf(); renderMembers(); renderImport();
+  route(); renderNow(); renderTalk(); renderPlan(); renderTurn(); renderNext(); renderPolls(); renderMeetings(); renderShelf(); renderMembers(); renderImport();
 }
 
 /* ---------- actions ---------- */
@@ -352,11 +435,22 @@ const acts = {
   'del-poll'(el) { if (armed(el)) { const pid = el.dataset.p; mutate(d => { d.polls = d.polls.filter(x => x.id !== pid); }); } },
   'poll-add-opt'() { $('#pOpts').insertAdjacentHTML('beforeend', optRow()); },
   'poll-del-opt'(el) { if ($('#pOpts').children.length > 1) el.closest('.row').remove(); },
+  'show-all'() { S.showAll = true; renderTalk(); },
+  'hide-later'() { S.showAll = false; renderTalk(); },
+  'del-note'(el) { if (!armed(el)) return; const bid = el.dataset.b, id = el.dataset.n; mutate(d => { const b = find(d, bid); if (b) b.notes = (b.notes || []).filter(n => n.id !== id); }); },
+  'turn-next'() { mutate(d => { const t = turnOf(d); if (t) d.settings.turn = t.next; }); },
+  'rot-set'(el) { const id = el.dataset.id; mutate(d => { d.settings.turn = id; }); },
+  'rot-skip'(el) { const id = el.dataset.id; mutate(d => { const s = d.settings.skip; d.settings.skip = s.includes(id) ? s.filter(x => x !== id) : [...s, id]; }); },
+  'rot-move'(el) { const id = el.dataset.id, dir = +el.dataset.dir; mutate(d => { const o = rotOrder(d), i = o.indexOf(id), j = i + dir; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; d.settings.rotation = o; }); },
+  ics(el) { const m = S.d.meetings.find(x => x.id === el.dataset.id); if (m && download('book-club-' + m.date + '.ics', icsFor(m), 'text/calendar')) toast('Open the file to add it to your calendar. Reminders: a week, a day and two hours before.'); },
+  ideas() {
+    const text = ideasPrompt(), tab = window.open('https://claude.ai/new?q=' + encodeURIComponent(text), '_blank', 'noopener');
+    navigator.clipboard.writeText(text).then(() => toast(tab === null ? 'Prompt copied. Open claude.ai and paste it in.' : 'Prompt copied. Paste it into Claude if it isn\'t filled in already.'),
+      () => toast('Claude opened in a new tab. If the prompt is missing, copying was blocked; ask again from a different browser.'));
+  },
   'gr-export'() {
     const {csv, name, count} = goodreadsCsv(); if (!count) { toast('No scheduled, current or finished books to send yet.'); return; }
-    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})), a = document.createElement('a');
-    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`Downloaded ${count} books. Now import the file on Goodreads.`);
+    if (download(name, csv, 'text/csv')) toast(`Downloaded ${count} books. Now import the file on Goodreads.`);
   },
   unstart(el) { const id = el.dataset.id; mutate(d => { const b = find(d, id); if (b) b.status = 'nominated'; }); },
   finish(el) { const id = el.dataset.id, at = Date.now(); mutate(d => { const b = find(d, id); if (b) { b.status = 'finished'; b.finishedAt = at; } }, 'Moved to the shelf. Add your rating.'); location.hash = '#shelf'; },
@@ -395,6 +489,15 @@ $('#qForm').addEventListener('submit', e => {
   const q = {id: nid(), t, by: S.uid}, id = b.id; $('#qInput').value = '';
   mutate(d => { const x = find(d, id); if (x) x.questions = [...(x.questions || []), q]; });
 });
+$('#talkForm').addEventListener('submit', e => {
+  e.preventDefault(); const b = current(), t = $('#tText').value.trim().slice(0, 1500); if (!b || !t) return;
+  let page = parseInt($('#tPage').value, 10) || 0; if (b.pages) page = Math.min(page, b.pages);
+  const n = {id: nid(), by: S.uid, at: Date.now(), page: Math.max(page, 0), kind: $('#tKind').value === 'quote' ? 'quote' : 'comment', t}, id = b.id;
+  $('#tText').value = ''; $('#tPage').value = '';
+  mutate(d => { const x = find(d, id); if (x) x.notes = [...(x.notes || []), n]; }, page && page > (b.progress?.[S.uid] || 0) ? 'Posted. Others see it once they reach page ' + page + '.' : 'Posted.');
+});
+$('#setAnon').addEventListener('change', e => { const v = e.target.checked; mutate(d => { d.settings.anonVotes = v; }, v ? 'Votes are now anonymous.' : 'Votes show names again.'); });
+document.addEventListener('toggle', e => { const id = e.target.dataset?.d; if (id) e.target.open ? S.open.add(id) : S.open.delete(id); }, true);
 $('#bookEdit').addEventListener('submit', e => {
   e.preventDefault(); const id = S.editBook, title = $('#beTitle').value.trim(); if (!id || !title) return;
   const link = $('#beGr').value.trim(), g = parseGr(link);

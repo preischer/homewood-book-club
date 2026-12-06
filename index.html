@@ -58,7 +58,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--a
 button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 button.link{border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;font-size:.875rem}
 button:disabled{opacity:.5;cursor:not-allowed}
-input,select{font:400 1rem var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+input,select,textarea{font:400 1rem var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
 form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px}
 form.grid label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
 form.grid .wide{grid-column:1/-1}
@@ -109,6 +109,20 @@ form.grid .wide{grid-column:1/-1}
 .opt.best .title,.opt.best .label{color:var(--ok)}
 button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
 #pOpts{display:flex;flex-direction:column;gap:8px}
+.notes{display:flex;flex-direction:column;gap:12px}
+.note{border-left:3px solid var(--line);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.note.quote{border-left-color:var(--accent)}
+.note p,.note blockquote{overflow-wrap:anywhere;white-space:pre-wrap}
+.note blockquote{margin:0;font-size:1.02rem;font-style:italic}
+.nmeta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+textarea{resize:vertical}
+.turn{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;border:1px dashed var(--muted);border-radius:6px;padding:12px 14px;background:var(--surface)}
+.check{display:flex;gap:10px;align-items:center;font-weight:500}
+.check input{width:auto}
+.rot{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rot b{min-width:7em}
+.rot .label{margin-right:auto}
+.rot.off b{color:var(--muted);text-decoration:line-through}
 @media (max-width:480px){.cover{width:88px}.cover .ct{font-size:.78rem}.item{gap:10px}.prog{grid-template-columns:minmax(60px,90px) 1fr 7em}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 </style>
@@ -172,6 +186,16 @@ button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
       </form>
       <div id="progList" class="block"></div>
     </div>
+    <div class="block" id="talkBlock" hidden>
+      <div class="head"><h2>Notes and passages</h2><span class="label">Hidden until each reader reaches the page</span></div>
+      <div id="talkList"></div>
+      <form class="grid" id="talkForm">
+        <label class="wide">A thought, or a passage you want to remember<textarea id="tText" rows="3" maxlength="1500" required></textarea></label>
+        <label>Page<input id="tPage" type="number" min="0" inputmode="numeric" placeholder="Empty if spoiler-free"></label>
+        <label>Kind<select id="tKind"><option value="comment">Comment</option><option value="quote">Quote</option></select></label>
+        <button class="primary" type="submit">Post</button>
+      </form>
+    </div>
     <div class="block" id="qBlock" hidden>
       <h2>Discussion questions</h2>
       <div id="qList"></div>
@@ -183,13 +207,19 @@ button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
   </section>
 
   <section class="view" id="v-next" hidden>
+    <div class="turn" id="turnBox" hidden></div>
     <div class="block">
       <h2>Reading schedule</h2>
       <div id="planList"></div>
     </div>
     <div class="block">
-      <div class="head"><h2>Nominations</h2><span class="label">Vote for as many as you like</span></div>
+      <div class="head"><h2>Nominations</h2><span class="label" id="nomLabel">Vote for as many as you like</span></div>
       <div id="nomList"></div>
+    </div>
+    <div class="block">
+      <h2>Ideas for what to read next</h2>
+      <p class="small muted" style="max-width:65ch">Copies a prompt with the club's shelf, ratings and plans, and opens Claude in a new tab. Paste it in if it isn't filled in already.</p>
+      <div class="row"><button data-act="ideas">Ask Claude for suggestions</button></div>
     </div>
     <div class="block">
       <h2>Add a book</h2>
@@ -247,6 +277,16 @@ button.chip{border-radius:999px;padding:4px 11px;font-size:.82rem}
       <div class="head"><h2>Members</h2><span class="label" id="memCount"></span></div>
       <div id="memList"></div>
       <p class="small muted" style="max-width:65ch">People appear here the first time they sign in. Who can sign in is controlled by the member list in the club's Firebase project, so nobody can add themselves.</p>
+    </div>
+    <div class="block">
+      <div class="head"><h2>Whose turn to pick</h2><span class="label" id="turnNow"></span></div>
+      <div id="rotList"></div>
+      <p class="small muted" style="max-width:65ch">Reorder with the arrows. Skip someone who's sitting out a round. New members join at the end.</p>
+    </div>
+    <div class="block">
+      <h2>Club settings</h2>
+      <label class="check"><input type="checkbox" id="setAnon"> Anonymous voting on nominations</label>
+      <p class="small muted" style="max-width:65ch">Vote counts still show, but not who voted. You still see your own vote. The names are only hidden on the page, not truly secret: someone poking at the site's data in their browser could still find them.</p>
     </div>
   </section>
 
