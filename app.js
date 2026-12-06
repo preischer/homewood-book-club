@@ -237,7 +237,7 @@ function renderShelf() {
   $('#shelfStats').textContent = done.length ? `${done.length} ${done.length === 1 ? 'book' : 'books'}${pages ? ' · ' + pages.toLocaleString() + ' pages' : ''}${all.length ? ' · club average ' + (all.reduce((a,b) => a+b, 0) / all.length).toFixed(1) + '/5' : ''}` : '';
   $('#shelfList').innerHTML = done.length ? `<div class="list">` + done.map(b => {
     const rs = on(b.ratings), avg = rs.length ? (rs.reduce((n,[, v]) => n+v, 0) / rs.length).toFixed(1) : null, mine = b.ratings?.[S.uid] || 0;
-    return `<div class="item">${cover(b,'sm')}<div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}${b.finishedAt ? ' · finished ' + new Date(b.finishedAt).toLocaleDateString(undefined,{month:'short',year:'numeric'}) : ''}</span>
+    return `<div class="item">${cover(b,'sm')}<div class="body"><span class="title">${esc(b.title)}</span><span class="muted small">${meta(b)}${b.readIn ? ' · read in ' + esc(b.readIn) : b.finishedAt ? ' · finished ' + new Date(b.finishedAt).toLocaleDateString(undefined,{month:'short',year:'numeric'}) : ''}</span>
       <span class="small">${avg ? `Club rating <b>${avg}</b>/5. ${rs.map(([id, v]) => esc(nameOf(id)) + ' ' + v).join(', ')}` : '<span class="muted">Not rated yet</span>'}</span>
       <div class="row"><span class="small muted">Your rating</span><span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n => `<button data-act="rate" data-id="${b.id}" data-n="${n}" aria-label="${n} of 5" aria-pressed="${n <= mine}">${n <= mine ? '★' : '☆'}</button>`).join('')}</span></div>
       <div class="row"><span class="small">${grLinks(b)}</span><button class="link" data-act="del-book" data-id="${b.id}">Remove</button></div></div></div>`;

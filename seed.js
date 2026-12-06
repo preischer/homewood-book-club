@@ -11,9 +11,16 @@ export function seedClub() {
     books: [
       book('james', 'James', 'Percival Everett', 'current', {startedAt: 0}),
       book('dcc', 'Dungeon Crawler Carl', 'Matt Dinniman', 'planned', {when: 'April, first or second weekend', order: 1}),
-      book('calamity', 'The Calamity Club', '', 'planned', {when: 'June', order: 2})
+      book('calamity', 'The Calamity Club', '', 'planned', {when: 'June', order: 2}),
+      book('striptease', 'Strip Tease', 'Carl Hiaasen', 'finished', {finishedAt: new Date(2026, 11, 6).getTime()}),
+      // 2024 books: the month each was read isn't recorded, so the shelf shows the year only.
+      book('great-believers', 'The Great Believers', 'Rebecca Makkai', 'finished', {readIn: '2024', finishedAt: new Date(2024, 11, 31).getTime() - 1}),
+      book('klara', 'Klara and the Sun', 'Kazuo Ishiguro', 'finished', {readIn: '2024', finishedAt: new Date(2024, 11, 31).getTime() - 2}),
+      book('sun-also-rises', 'The Sun Also Rises', 'Ernest Hemingway', 'finished', {readIn: '2024', finishedAt: new Date(2024, 11, 31).getTime() - 3}),
+      book('tom-lake', 'Tom Lake', 'Ann Patchett', 'finished', {readIn: '2024', finishedAt: new Date(2024, 11, 31).getTime() - 4})
     ],
     meetings: [
+      {id: 'dec', date: '2026-12-06', time: '', place: '', host: '', bookId: 'striptease', notes: '', rsvp: {}},
       {id: 'jan', date: '2027-01-18', time: '', place: '', host: '', bookId: 'james', notes: '', rsvp: {}}
     ]
   };
