@@ -288,14 +288,16 @@ function route() {
 }
 
 function renderNow() {
-  const b = current(), m = nextMeeting();
+  const b = current(), soon = nextMeeting();
+  const m = (b && S.d.meetings.filter(x => x.bookId === b.id && x.date && daysTo(x.date) >= 0).sort((x, y) => x.date.localeCompare(y.date))[0]) || soon;
+  const other = soon && soon !== m ? `<span class="small muted">Club night first: ${esc(stamp(soon.date))}${book(soon.bookId) ? ', ' + esc(book(soon.bookId).title) : ''}</span>` : '';
   $('#progBlock').hidden = $('#qBlock').hidden = !b;
   const going = m ? on(m.rsvp).filter(([, v]) => v === 'yes').map(([id]) => nameOf(id)) : [];
   const slip = m ? `<div class="slip"><div class="sliphead"><span class="label">Date due</span><span class="hand">${daysTo(m.date) === 0 ? 'tonight!' : daysTo(m.date) === 1 ? 'tomorrow!' : daysTo(m.date) + ' days to go'}</span></div>
       <span class="stampdate">${esc(stamp(m.date))}</span>
       <span>${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>${m.place ? `<span><a href="${esc(mapUrl(m.place))}" target="_blank" rel="noopener">${esc(m.place)}</a></span>` : ''}${hostName(m) ? `<span>Hosted by ${esc(hostName(m))}</span>` : ''}
       ${going.length ? `<span class="hand signed">${going.map(esc).join(', ')}</span>` : ''}
-      <a href="#meetings">RSVP and details</a></div>`
+      ${other}<button class="link" data-act="go-meet" data-id="${m.id}">RSVP and details</button></div>`
     : `<div class="slip"><div class="sliphead"><span class="label">Date due</span></div><span class="hand">nothing on the books!</span><a href="#meetings">Schedule one</a></div>`;
   if (!b) {
     $('#nowBox').innerHTML = `<div class="current"><div class="info"><h2>Nothing on the desk yet</h2><p class="hand">the reading lamp is on, but nobody's home</p>
@@ -388,15 +390,25 @@ function renderMeetings() {
     const hostSel = `<label class="small muted inline">Host <select data-hostfor="${m.id}" aria-label="Host">${`<option value="">Not decided</option>` + ms.map(x => `<option value="${x.id}" ${m.hostId === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`;
     if (isPast) {
       const c = came(m), guessed = !(m.came && Object.keys(m.came).length);
-      return `<div class="item"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
+      if (S.meetEdit === m.id) return card(m, false);
+      return `<div class="item" id="mt-${m.id}"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
       <div class="body"><span class="title">${esc(fmtDate(m.date))}</span><span class="muted small">${bits}</span>
         <div class="sub"><span class="label">Who came</span><div class="row">${ms.map(x => `<button class="chip ${c.includes(x.id) ? 'on' : ''}" data-act="came" data-id="${m.id}" data-u="${x.id}" aria-pressed="${c.includes(x.id)}">${esc(x.name)}</button>`).join('')}</div>${guessed && c.length ? '<span class="small muted">Filled in from RSVPs. Tap to correct.</span>' : ''}</div>
         <div class="sub"><span class="label">Liner notes</span>${S.recap === m.id
           ? `<form class="grid" data-recap="${m.id}"><textarea class="wide" rows="4" maxlength="3000" aria-label="Liner notes: the meeting recap">${esc(m.recap || '')}</textarea><div class="row wide"><button class="primary" type="submit">Save recap</button><button type="button" data-act="recap-cancel">Cancel</button></div></form>`
           : `${m.recap ? `<p class="recap">${esc(m.recap)}</p><span class="small muted">${m.recapBy ? 'Written by ' + esc(nameOf(m.recapBy)) + '. ' : ''}</span>` : '<span class="small muted">What did you talk about? Best lines, verdicts, what to read next.</span>'}<div class="row"><button data-act="recap" data-id="${m.id}">${m.recap ? 'Edit liner notes' : 'Write the liner notes'}</button></div>`}</div>
-        <div class="row"><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
+        <div class="row"><button class="link" data-act="meet-edit" data-id="${m.id}">Edit date</button><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
     }
-    return `<div class="item"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
+    if (S.meetEdit === m.id) return `<div class="item" id="mt-${m.id}"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
+      <div class="body"><form class="grid" data-meetedit="${m.id}">
+        <label>Date<input name="date" type="date" required value="${esc(m.date)}"></label>
+        <label>Time<input name="time" type="time" value="${esc(m.time || '')}"></label>
+        <label class="wide">Place<input name="place" maxlength="120" value="${esc(m.place || '')}" placeholder="Address, so it links to a map"></label>
+        <label class="wide">Book<select name="bookId"><option value="">Not decided</option>${S.d.books.filter(x => x.status !== 'finished' || x.id === m.bookId).map(x => `<option value="${x.id}" ${x.id === m.bookId ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+        <label class="wide">Notes<input name="notes" maxlength="300" value="${esc(m.notes || '')}"></label>
+        <div class="row wide"><button class="primary" type="submit">Save changes</button><button type="button" data-act="meet-edit-cancel">Cancel</button></div>
+      </form></div></div>`;
+    return `<div class="item" id="mt-${m.id}"><div class="tally"><span class="stampdate sm">${esc(stamp(m.date))}</span></div>
       <div class="body"><span class="title">${esc(fmtDate(m.date))}${m.time ? ' at ' + esc(fmtTime(m.time)) : ''}</span>
         <span class="muted small">${bits}</span>
         ${m.notes ? `<span>${esc(m.notes)}</span>` : ''}
@@ -406,7 +418,7 @@ function renderMeetings() {
           <form class="row" data-bring="${m.id}"><input maxlength="80" placeholder="I'll bring…" aria-label="What you'll bring" style="flex:1 1 180px"><button type="submit">Sign up</button></form></div>
         <div class="row">${hostSel}</div>
         <span class="small"><a href="${esc(calUrl(m))}" target="_blank" rel="noopener">Add to Google Calendar</a> · <button class="link" data-act="ics" data-id="${m.id}">Calendar file with reminders</button></span>
-        <div class="row"><button data-act="copy-invite" data-id="${m.id}">Copy invite text</button><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
+        <div class="row"><button data-act="meet-edit" data-id="${m.id}">Edit date and details</button><button data-act="copy-invite" data-id="${m.id}">Copy invite text</button><button class="link" data-act="del-meet" data-id="${m.id}">Remove</button></div></div></div>`;
   };
   $('#meetList').innerHTML = (up.length ? `<div class="list">${up.map(m => card(m)).join('')}</div>` : `<div class="empty">No meetings scheduled. Add a date below and everyone can RSVP here.</div>`)
     + (past.length ? `<p class="label" style="margin-top:20px">Past meetings</p><div class="list">${past.slice(0, S.allPast ? 999 : 4).map(m => card(m, true)).join('')}</div>`
@@ -647,6 +659,10 @@ const acts = {
   'recap-cancel'() { S.recap = null; document.activeElement?.blur(); renderMeetings(); },
   'del-bring'(el) { const id = el.dataset.id, n = el.dataset.n; mutate(d => { const m = d.meetings.find(x => x.id === id); if (m) m.bring = (m.bring || []).filter(x => x.id !== n); }); },
   'all-past'() { S.allPast = true; renderMeetings(); },
+  'go-meet'(el) { const id = el.dataset.id; location.hash = '#meetings';
+    requestAnimationFrame(() => setTimeout(() => { const t = document.getElementById('mt-' + id); if (t) { t.scrollIntoView({behavior: 'smooth', block: 'start'}); t.animate?.([{background: 'var(--accent-soft)'}, {background: 'transparent'}], {duration: 1600}); } }, 60)); },
+  'meet-edit'(el) { S.meetEdit = el.dataset.id; renderMeetings(); const t = document.getElementById('mt-' + S.meetEdit); t?.scrollIntoView({block: 'nearest'}); t?.querySelector('input')?.focus(); },
+  'meet-edit-cancel'() { S.meetEdit = null; document.activeElement?.blur(); renderMeetings(); },
   jump(el) { const t = document.getElementById('s-' + el.dataset.id); if (t) { t.scrollIntoView({behavior: 'smooth', block: 'start'}); t.animate?.([{background: 'var(--accent-soft)'}, {background: 'transparent'}], {duration: 1400}); } },
   'sign-out'() { signOut(auth); },
   shh() { toast(SHH[shh++ % SHH.length]); },
@@ -780,6 +796,13 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches('select[data-hostfor]')) { const id = t.dataset.hostfor, v = t.value; t.blur(); mutate(d => { const m = d.meetings.find(x => x.id === id); if (m) { m.hostId = v; m.host = ''; } }, v ? nameOf(v) + ' is hosting.' : 'Host cleared.'); }
   if (t.id === 'statYear') { S.statYear = t.value; renderStats(); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-meetedit]'); if (!f) return; e.preventDefault();
+  const id = f.dataset.meetedit, v = k => f.elements[k].value.trim();
+  const x = {date: v('date'), time: v('time'), place: v('place').slice(0, 120), bookId: v('bookId'), notes: v('notes').slice(0, 300)};
+  if (!x.date) return; S.meetEdit = null; document.activeElement?.blur();
+  mutate(d => { const m = d.meetings.find(y => y.id === id); if (m) Object.assign(m, x); }, 'Meeting updated.');
 });
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-bring]'), r = e.target.closest('form[data-recap]'); if (!f && !r) return; e.preventDefault();
